@@ -183,10 +183,22 @@ namespace Harbor
         ActorId source = InvalidActorId;
         std::vector<DialoguePage> pages;
         size_t page = 0;
+        std::vector<size_t> visitedPages;
+        size_t reviewDepth = 0;
 
         bool Active() const
         {
             return page < pages.size();
+        }
+
+        bool HasPreviousPage() const
+        {
+            return reviewDepth < visitedPages.size();
+        }
+
+        const DialoguePage& DisplayedPage() const
+        {
+            return pages[reviewDepth ? visitedPages[visitedPages.size() - reviewDepth] : page];
         }
     };
 
@@ -203,6 +215,7 @@ namespace Harbor
         Npc* NearbyQuestSpeaker();
         void Talk(ActorId target);
         void AdvanceDialogue();
+        void ReviewPreviousDialoguePage();
         void ChooseDialogue(size_t choice);
         void EndDialogue();
 

@@ -46,6 +46,10 @@ namespace
     constexpr float DialogueNextTop = 670;
     constexpr float DialogueNextWidth = 248;
     constexpr float DialogueNextHeight = 26;
+    constexpr float DialoguePreviousLeft = 650;
+    constexpr float DialoguePreviousTop = 541;
+    constexpr float DialoguePreviousWidth = 182;
+    constexpr float DialoguePreviousHeight = 25;
     constexpr int JournalVisibleRows = 17;
     constexpr float JournalTextWidth = 938;
     constexpr float DodgeInputWindow = .12f;
@@ -181,6 +185,7 @@ namespace
     int introPage = 0;
     bool skipIntroPressed = false;
     bool dialogueNextPressed = false;
+    bool dialoguePreviousPressed = false;
     bool dialogueClosePressed = false;
     int dialogueChoicePressed = -1;
     bool dialogueClickPressed = false;
@@ -408,7 +413,7 @@ namespace
         helpVisible = introVisible = true;
         introPage = 0;
         helpPressed = continueHelpPressed = skipIntroPressed = false;
-        dialogueNextPressed = dialogueClosePressed = false;
+        dialogueNextPressed = dialoguePreviousPressed = dialogueClosePressed = false;
         dialogueChoicePressed = -1;
         promptId = InvalidActorId;
         Actor& marker = scene.Create(firstLevel.OverlayRoot(), "CurrentQuestTarget", ActorKind::UI);
@@ -1415,16 +1420,41 @@ namespace
         {
             return;
         }
-        const auto& page = dialogue.pages[dialogue.page];
+        const auto& page = dialogue.DisplayedPage();
+        const bool reviewing = dialogue.reviewDepth > 0;
         renderer->SetMaterial(0);
         renderer->DrawSolidRect(430, 624, 820, 176, .035f, .055f, .06f, .98f);
-        DrawText(32, 558, page.speaker.c_str(), 1, .83f, .45f);
+        const std::wstring speaker =
+            reviewing ? page.speaker + L" \u00b7 \uc9c0\ub09c \ub300\uc0ac" : page.speaker;
+        DrawText(32, 558, speaker.c_str(), 1, .83f, .45f);
+        if (dialogue.HasPreviousPage())
+        {
+            renderer->DrawSolidRect(DialoguePreviousLeft + DialoguePreviousWidth * .5f,
+                                    DialoguePreviousTop + DialoguePreviousHeight * .5f,
+                                    DialoguePreviousWidth,
+                                    DialoguePreviousHeight,
+                                    .13f,
+                                    .23f,
+                                    .22f,
+                                    1);
+            DrawText(DialoguePreviousLeft + 8,
+                     DialoguePreviousTop + 18,
+                     L"\uc774\uc804 \ub300\uc0ac [\u2190]",
+                     .86f,
+                     .9f,
+                     .75f);
+        }
         DrawWrapped(32, 584, page.text, 796, 3);
-        if (page.choices.empty())
+        if (reviewing || page.choices.empty())
         {
             const wchar_t* next = dialogue.page + 1 < dialogue.pages.size()
                                       ? L"\ub2e4\uc74c \ub300\uc0ac [E / ENTER]"
                                       : L"\ub300\ud654 \ub9c8\uce58\uae30 [E / ENTER]";
+            if (reviewing)
+            {
+                next = dialogue.reviewDepth == 1 ? L"\ud604\uc7ac \ub300\uc0ac [E / ENTER]"
+                                                 : L"\ub2e4\uc74c \uae30\ub85d [E / ENTER]";
+            }
             renderer->DrawSolidRect(DialogueRowLeft + DialogueNextWidth * .5f,
                                     DialogueNextTop + DialogueNextHeight * .5f,
                                     DialogueNextWidth,
@@ -2483,6 +2513,7 @@ namespace
         dodgeInput.reset();
         queuedDodge.reset();
         dialogueClickPressed = false;
+        dialoguePreviousPressed = false;
         journalTogglePressed = false;
         journalScrollPressed = 0;
         worldMapTogglePressed = false;
@@ -2737,17 +2768,24 @@ namespace
 
     void ReadDialogueClick()
     {
-        if (!dialogueClickPressed || dialogueClosePressed || dialogueChoicePressed >= 0 ||
-            dialogueNextPressed)
+        if (!dialogueClickPressed || dialogueClosePressed || dialoguePreviousPressed ||
+            dialogueChoicePressed >= 0 || dialogueNextPressed)
         {
             return;
         }
 
         const auto& dialogue = harbor.Conversation();
-        const auto& page = dialogue.pages[dialogue.page];
+        const auto& page = dialogue.DisplayedPage();
         const Vec3 origin = firstLevel.Scene().Get(dialoguePanelId).WorldPosition();
         const float x = dialogueClickX - origin.x, y = dialogueClickY - origin.y;
-        if (page.choices.empty())
+        if (dialogue.HasPreviousPage() && x >= DialoguePreviousLeft &&
+            x < DialoguePreviousLeft + DialoguePreviousWidth && y >= DialoguePreviousTop &&
+            y < DialoguePreviousTop + DialoguePreviousHeight)
+        {
+            dialoguePreviousPressed = true;
+            return;
+        }
+        if (dialogue.reviewDepth > 0 || page.choices.empty())
         {
             dialogueNextPressed = x >= DialogueRowLeft && x < DialogueRowLeft + DialogueNextWidth &&
                                   y >= DialogueNextTop && y < DialogueNextTop + DialogueNextHeight;
@@ -2802,6 +2840,10 @@ namespace
             {
                 harbor.EndDialogue();
             }
+            else if (dialoguePreviousPressed)
+            {
+                harbor.ReviewPreviousDialoguePage();
+            }
             else if (dialogueChoicePressed >= 0)
             {
                 harbor.ChooseDialogue(size_t(dialogueChoicePressed));
@@ -2810,7 +2852,7 @@ namespace
             {
                 harbor.AdvanceDialogue();
             }
-            dialogueClosePressed = dialogueNextPressed = false;
+            dialogueClosePressed = dialogueNextPressed = dialoguePreviousPressed = false;
             dialogueChoicePressed = -1;
             interactionPressed = potionPressed = tradePressed = sitePressed = revealPressed = false;
             attributePressed = 0;
@@ -3352,6 +3394,14 @@ void WindowKey(GLFWwindow*, int key, int, int action, int)
     }
     if (action == GLFW_REPEAT)
     {
+        return;
+    }
+    if (key == GLFW_KEY_LEFT && harbor.Conversation().Active())
+    {
+        if (action == GLFW_PRESS)
+        {
+            dialoguePreviousPressed = true;
+        }
         return;
     }
     if (key == GLFW_KEY_LEFT_SHIFT || key == GLFW_KEY_RIGHT_SHIFT)

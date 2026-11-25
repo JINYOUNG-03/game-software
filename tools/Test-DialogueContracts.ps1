@@ -19,7 +19,7 @@ foreach ($forbidden in @('briefed = true', 'returned = true', 'GainExperience(',
     if ($talk.Contains($forbidden)) { throw "Opening E dialogue still performs action: $forbidden" }
 }
 if (-not $talk.Contains('BeginDialogue(npc)')) { throw 'E does not open the conversation.' }
-$advance = World-Method 'AdvanceDialogue' 'CompleteFirstQuest'
+$advance = World-Method 'AdvanceDialogue' 'ReviewPreviousDialoguePage'
 if (-not $advance.Contains('!dialogue.pages[dialogue.page].choices.empty()'))
 { throw 'E/Enter can skip past a choice.' }
 $choose = World-Method 'ChooseDialogue' 'BeginHideJob'
@@ -31,6 +31,14 @@ foreach ($contract in @('choice >= dialogue.pages[dialogue.page].choices.size()'
 {
     if (-not $choose.Contains($contract)) { throw "Missing choice safety: $contract" }
 }
+$review = World-Method 'ReviewPreviousDialoguePage' 'CompleteFirstQuest'
+if ($review -notmatch 'if \(dialogue.Active\(\) && dialogue.HasPreviousPage\(\)\)\s*\{\s*\+\+dialogue.reviewDepth;\s*\}' -or
+    $advance -notmatch 'if \(dialogue.reviewDepth > 0\)\s*\{\s*--dialogue.reviewDepth;\s*return;' -or
+    $choose -notmatch 'dialogue\.reviewDepth > 0 \|\|\s*choice >=' -or
+    $advance -notmatch 'visitedPages.push_back\(dialogue.page\);\s*\+\+dialogue.page;' -or
+    $choose -notmatch 'visitedPages.push_back\(dialogue.page\);\s*dialogue.page = size_t\(selected.next\);' -or
+    -not $header.Contains('visitedPages[visitedPages.size() - reviewDepth]'))
+{ throw 'Dialogue review must follow visited pages without changing the live page or replaying choices.' }
 $complete = World-Method 'CompleteFirstQuest' 'ChooseDialogue'
 if (-not $complete.Contains('returned || questStep != ReportSluice') -or
     [regex]::Matches($world, 'level.stats.GainExperience\(120\)').Count -ne 1)
@@ -140,6 +148,12 @@ foreach ($contract in @('UiPart::Dialogue', 'void DrawStoryIntro()', 'introPage 
 $journal = [regex]::Match($world, '(?s)World::Journal\(\) const.*?(?=void World::Log\()').Value
 $dialogueDraw = [regex]::Match($game, '(?s)void DrawDialogue\(\).*?(?=void DrawGuideHelp\()').Value
 $dialogueClick = [regex]::Match($game, '(?s)void ReadDialogueClick\(\).*?(?=void Update\(float dt\))').Value
+if (-not $dialogueDraw.Contains('dialogue.DisplayedPage()') -or
+    -not $dialogueClick.Contains('dialogue.DisplayedPage()') -or
+    -not $dialogueDraw.Contains('if (reviewing || page.choices.empty())') -or
+    -not $dialogueClick.Contains('if (dialogue.reviewDepth > 0 || page.choices.empty())') -or
+    -not $game.Contains('harbor.ReviewPreviousDialoguePage()'))
+{ throw 'Review pages must show and accept navigation controls without offering choices.' }
 if (-not $dialogueDraw.Contains('DialogueChoiceTop(i)') -or
     -not $dialogueClick.Contains('DialogueChoiceTop(i)') -or
     -not $dialogueClick.Contains('page.choices.size() && i < DialogueChoiceLimit') -or
@@ -177,5 +191,6 @@ foreach ($source in @($game, $world))
     trail_boards_in_order = 4; trail_notice_choices = 2
     journal_scroll_and_recorded_evidence = $true
     dialogue_clickable_choices = $true
+    review_visited_dialogue_pages = $true
     game_build_performed = $false; game_execution_performed = $false
 } | ConvertTo-Json

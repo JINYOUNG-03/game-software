@@ -2178,13 +2178,33 @@ namespace Harbor
     void World::AdvanceDialogue()
     {
         Perf::Scope scope(Perf::Cpu::Interaction);
-        if (!dialogue.Active() || !dialogue.pages[dialogue.page].choices.empty())
+        if (!dialogue.Active())
         {
             return;
         }
-        if (++dialogue.page >= dialogue.pages.size())
+        if (dialogue.reviewDepth > 0)
+        {
+            --dialogue.reviewDepth;
+            return;
+        }
+        if (!dialogue.pages[dialogue.page].choices.empty())
+        {
+            return;
+        }
+        if (dialogue.page + 1 >= dialogue.pages.size())
         {
             EndDialogue();
+            return;
+        }
+        dialogue.visitedPages.push_back(dialogue.page);
+        ++dialogue.page;
+    }
+
+    void World::ReviewPreviousDialoguePage()
+    {
+        if (dialogue.Active() && dialogue.HasPreviousPage())
+        {
+            ++dialogue.reviewDepth;
         }
     }
 
@@ -2205,7 +2225,8 @@ namespace Harbor
     void World::ChooseDialogue(size_t choice)
     {
         Perf::Scope scope(Perf::Cpu::Interaction);
-        if (!dialogue.Active() || choice >= dialogue.pages[dialogue.page].choices.size())
+        if (!dialogue.Active() || dialogue.reviewDepth > 0 ||
+            choice >= dialogue.pages[dialogue.page].choices.size())
         {
             return;
         }
@@ -2304,6 +2325,7 @@ namespace Harbor
         }
         else
         {
+            dialogue.visitedPages.push_back(dialogue.page);
             dialogue.page = size_t(selected.next);
         }
     }
