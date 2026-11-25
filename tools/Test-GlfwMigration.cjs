@@ -134,7 +134,7 @@ assert(mouse.includes("x * outputWidth / inputWidth - viewport.left"));
 assert(mouse.includes("y * outputHeight / inputHeight - viewportTop"));
 assert(mouse.includes("viewportTop = outputHeight - viewport.bottom - viewport.height"));
 assert(mouse.includes("localX >= viewport.width || localY >= viewport.height"));
-for (const target of ["worldMap", "trade", "inventory"])
+for (const target of ["dialogue", "worldMap", "trade", "inventory"])
 {
     assert(mouse.includes(target + "ClickX = logicalX") && mouse.includes(target + "ClickY = logicalY"));
 }

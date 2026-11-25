@@ -138,6 +138,17 @@ foreach ($contract in @('UiPart::Dialogue', 'void DrawStoryIntro()', 'introPage 
     if (-not $game.Contains($contract)) { throw "Missing dialogue UI/input behavior: $contract" }
 }
 $journal = [regex]::Match($world, '(?s)World::Journal\(\) const.*?(?=void World::Log\()').Value
+$dialogueDraw = [regex]::Match($game, '(?s)void DrawDialogue\(\).*?(?=void DrawGuideHelp\()').Value
+$dialogueClick = [regex]::Match($game, '(?s)void ReadDialogueClick\(\).*?(?=void Update\(float dt\))').Value
+if (-not $dialogueDraw.Contains('DialogueChoiceTop(i)') -or
+    -not $dialogueClick.Contains('DialogueChoiceTop(i)') -or
+    -not $dialogueClick.Contains('page.choices.size() && i < DialogueChoiceLimit') -or
+    -not $dialogueClick.Contains('y >= top && y < top + DialogueRowHeight') -or
+    -not $dialogueClick.Contains('dialogueClickX - origin.x, y = dialogueClickY - origin.y') -or
+    -not $dialogueClick.Contains('y >= DialogueNextTop && y < DialogueNextTop + DialogueNextHeight') -or
+    $dialogueClick -match 'harbor\.(?:ChooseDialogue|AdvanceDialogue)\(' -or
+    $game -notmatch 'ReadDialogueClick\(\);\s*dialogueClickPressed = false;\s*if \(dialogueClosePressed\)')
+{ throw 'Dialogue clicks must target a visible button and use the existing single-action update path.' }
 foreach ($contract in @('if (copied)', 'if (ledgerAccountsHeard[i])', 'LedgerAccounts[i].journal',
                        'i < trailClues', 'TrailStops[i].text', 'history.begin(), history.end()'))
 {
@@ -165,5 +176,6 @@ foreach ($source in @($game, $world))
     ledger_disclosure_requires_confirmation = $true
     trail_boards_in_order = 4; trail_notice_choices = 2
     journal_scroll_and_recorded_evidence = $true
+    dialogue_clickable_choices = $true
     game_build_performed = $false; game_execution_performed = $false
 } | ConvertTo-Json

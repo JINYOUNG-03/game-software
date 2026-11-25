@@ -38,6 +38,14 @@ namespace
     constexpr float NpcNameDistance = 2.5f;
     constexpr int UiFontHeight = 15;
     constexpr float TextLineHeight = 21;
+    constexpr size_t DialogueChoiceLimit = 3;
+    constexpr float DialogueRowLeft = 28;
+    constexpr float DialogueRowTop = 632;
+    constexpr float DialogueRowWidth = 804;
+    constexpr float DialogueRowHeight = 19;
+    constexpr float DialogueNextTop = 670;
+    constexpr float DialogueNextWidth = 248;
+    constexpr float DialogueNextHeight = 26;
     constexpr int JournalVisibleRows = 17;
     constexpr float JournalTextWidth = 938;
     constexpr float DodgeInputWindow = .12f;
@@ -78,6 +86,7 @@ namespace
     ActorId promptId = InvalidActorId;
     ActorId questMarkerId = InvalidActorId;
     ActorId inventoryPanelId = InvalidActorId;
+    ActorId dialoguePanelId = InvalidActorId;
     ActorId tradePanelId = InvalidActorId;
     ActorId worldMapPanelId = InvalidActorId;
     float uiOriginX = 0;
@@ -174,6 +183,8 @@ namespace
     bool dialogueNextPressed = false;
     bool dialogueClosePressed = false;
     int dialogueChoicePressed = -1;
+    bool dialogueClickPressed = false;
+    float dialogueClickX = 0, dialogueClickY = 0;
     bool tradeClosePressed = false;
     bool tradeConfirmPressed = false;
     bool tradeClickPressed = false;
@@ -370,6 +381,10 @@ namespace
             if (part == UiPart::Stats)
             {
                 inventoryPanelId = ui.Id();
+            }
+            if (part == UiPart::Dialogue)
+            {
+                dialoguePanelId = ui.Id();
             }
             if (part == UiPart::Trade)
             {
@@ -1388,6 +1403,11 @@ namespace
             .75f);
     }
 
+    float DialogueChoiceTop(size_t index)
+    {
+        return DialogueRowTop + float(index) * TextLineHeight;
+    }
+
     void DrawDialogue()
     {
         const auto& dialogue = harbor.Conversation();
@@ -1402,28 +1422,42 @@ namespace
         DrawWrapped(32, 584, page.text, 796, 3);
         if (page.choices.empty())
         {
-            DrawText(
-                32,
-                690,
-                L"E / ENTER: \ub2e4\uc74c \ub300\ud654 \u00b7 ESC: \ub300\ud654 \uadf8\ub9cc\ub450\uae30",
-                .86f,
-                .9f,
-                .75f);
+            const wchar_t* next = dialogue.page + 1 < dialogue.pages.size()
+                                      ? L"\ub2e4\uc74c \ub300\uc0ac [E / ENTER]"
+                                      : L"\ub300\ud654 \ub9c8\uce58\uae30 [E / ENTER]";
+            renderer->DrawSolidRect(DialogueRowLeft + DialogueNextWidth * .5f,
+                                    DialogueNextTop + DialogueNextHeight * .5f,
+                                    DialogueNextWidth,
+                                    DialogueNextHeight,
+                                    .13f,
+                                    .23f,
+                                    .22f,
+                                    1);
+            DrawText(DialogueRowLeft + 8, DialogueNextTop + 18, next, .86f, .9f, .75f);
+            DrawText(296, DialogueNextTop + 18, L"ESC \ub2eb\uae30", .72f, .8f, .76f);
         }
         else
         {
-            for (size_t i = 0; i < page.choices.size() && i < 3; ++i)
+            for (size_t i = 0; i < page.choices.size() && i < DialogueChoiceLimit; ++i)
             {
-                std::wstring choice = std::to_wstring(i + 1) + L". " + page.choices[i].text;
-                DrawWrapped(32, 648 + float(i) * TextLineHeight, choice, 796, 1);
+                const float top = DialogueChoiceTop(i);
+                renderer->DrawSolidRect(DialogueRowLeft + DialogueRowWidth * .5f,
+                                        top + DialogueRowHeight * .5f,
+                                        DialogueRowWidth,
+                                        DialogueRowHeight,
+                                        .09f,
+                                        .16f,
+                                        .16f,
+                                        1);
+                const std::wstring choice = std::to_wstring(i + 1) + L". " + page.choices[i].text;
+                DrawWrapped(DialogueRowLeft + 8, top + 16, choice, DialogueRowWidth - 16, 1);
             }
-            DrawText(
-                32,
-                708,
-                L"\uc22b\uc790 \ud0a4\ub85c \uc9c1\uc811 \uc120\ud0dd \u00b7 ESC: \uacb0\uc815\ud558\uc9c0 \uc54a\uace0 \ub300\ud654 \uc885\ub8cc",
-                .86f,
-                .9f,
-                .75f);
+            DrawText(32,
+                     708,
+                     L"\ud074\ub9ad / \uc22b\uc790 \ud0a4 \uc120\ud0dd \u00b7 ESC \ub2eb\uae30",
+                     .86f,
+                     .9f,
+                     .75f);
         }
     }
 
@@ -2448,6 +2482,7 @@ namespace
         interactionPressed = potionPressed = tradePressed = sitePressed = revealPressed = false;
         dodgeInput.reset();
         queuedDodge.reset();
+        dialogueClickPressed = false;
         journalTogglePressed = false;
         journalScrollPressed = 0;
         worldMapTogglePressed = false;
@@ -2700,6 +2735,39 @@ namespace
         ClearGameplayInput();
     }
 
+    void ReadDialogueClick()
+    {
+        if (!dialogueClickPressed || dialogueClosePressed || dialogueChoicePressed >= 0 ||
+            dialogueNextPressed)
+        {
+            return;
+        }
+
+        const auto& dialogue = harbor.Conversation();
+        const auto& page = dialogue.pages[dialogue.page];
+        const Vec3 origin = firstLevel.Scene().Get(dialoguePanelId).WorldPosition();
+        const float x = dialogueClickX - origin.x, y = dialogueClickY - origin.y;
+        if (page.choices.empty())
+        {
+            dialogueNextPressed = x >= DialogueRowLeft && x < DialogueRowLeft + DialogueNextWidth &&
+                                  y >= DialogueNextTop && y < DialogueNextTop + DialogueNextHeight;
+            return;
+        }
+        if (x < DialogueRowLeft || x >= DialogueRowLeft + DialogueRowWidth)
+        {
+            return;
+        }
+        for (size_t i = 0; i < page.choices.size() && i < DialogueChoiceLimit; ++i)
+        {
+            const float top = DialogueChoiceTop(i);
+            if (y >= top && y < top + DialogueRowHeight)
+            {
+                dialogueChoicePressed = int(i);
+                return;
+            }
+        }
+    }
+
     void Update(float dt)
     {
         Perf::Scope scope(Perf::Cpu::Update);
@@ -2728,6 +2796,8 @@ namespace
         }
         if (harbor.Conversation().Active())
         {
+            ReadDialogueClick();
+            dialogueClickPressed = false;
             if (dialogueClosePressed)
             {
                 harbor.EndDialogue();
@@ -3325,8 +3395,9 @@ void WindowMouse(GLFWwindow* window, int button, int action, int)
 {
     Perf::Count(Perf::Counter::WindowMouseEvents);
     const bool trading = harbor.Trading().Active();
+    const bool inDialogue = harbor.Conversation().Active();
     if (loadConfirmation || button != GLFW_MOUSE_BUTTON_LEFT || action != GLFW_PRESS ||
-        (!worldMap && !trading && !statsPanel))
+        (!inDialogue && !worldMap && !trading && !statsPanel))
     {
         return;
     }
@@ -3348,7 +3419,13 @@ void WindowMouse(GLFWwindow* window, int button, int action, int)
 
     const float logicalX = float(localX * ScreenWidth / viewport.width);
     const float logicalY = float(localY * ScreenHeight / viewport.height);
-    if (worldMap)
+    if (inDialogue)
+    {
+        dialogueClickX = logicalX;
+        dialogueClickY = logicalY;
+        dialogueClickPressed = true;
+    }
+    else if (worldMap)
     {
         worldMapClickX = logicalX;
         worldMapClickY = logicalY;
