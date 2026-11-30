@@ -83,6 +83,7 @@ namespace Perf
         LoadGame,
         QuestRouteSearch,
         HuntHint,
+        KindQuery,
         Count
     };
     enum class Counter
@@ -202,6 +203,8 @@ namespace Perf
         LocalNavigationCacheHit,
         LocalNavigationCacheMiss,
         LocalNavigationResetBytes,
+        EnemyListReuses,
+        NpcListReuses,
         Count
     };
 

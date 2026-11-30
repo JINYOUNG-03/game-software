@@ -339,7 +339,7 @@ namespace Harbor
         void Transfer(ActorId artifact, ActorId holder);
         void Observe(Npc& npc);
         void Think(Npc& npc, const std::vector<Npc*>& npcs, const std::vector<Level::Enemy*>& beasts);
-        void Step(Npc& npc, float dt);
+        void Step(Npc& npc, float dt, const std::vector<Npc*>& npcs);
         bool Hurt(Npc& victim, int damage, ActorId attacker);
         bool CanEngage(const Npc& npc, Action action, const Actor& target) const;
         void Retreat(Npc& npc);

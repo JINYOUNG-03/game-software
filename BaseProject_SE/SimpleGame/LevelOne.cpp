@@ -222,7 +222,7 @@ namespace Level
         return loot;
     }
 
-    void FirstLevel::UpdateActorModels()
+    void FirstLevel::UpdateActorModels(const std::vector<Enemy*>& enemies)
     {
         Perf::Scope scope(Perf::Cpu::Animation);
         using namespace CharacterPresentation;
@@ -240,7 +240,7 @@ namespace Level
         {
             SetIdle(Player(), "hero_idle");
         }
-        for (Enemy* enemy : scene.Actors<Enemy>(ActorKind::Enemy))
+        for (Enemy* enemy : enemies)
         {
             const std::string prefix = "beast" + std::to_string(enemy->kind) + "_";
             if (enemy->attackTime >= 0)
@@ -832,7 +832,7 @@ namespace Level
         RefreshActorObstacles();
         RefreshTerrainAppearance();
         UpdateVisibleChunks();
-        UpdateActorModels();
+        UpdateActorModels(scene.Actors<Enemy>(ActorKind::Enemy));
         BuildNavigation();
         Notify(
             L"\uc0ac\ub0e5\ud130\uc5d0 \ub3c4\ucc29\ud588\ub2e4. \uc9d0\uc2b9\uc744 \uc7a1\uace0, \uc804\ub9ac\ud488\uc744 \ucc59\uae30\uba70 \ubab8\uc744 \ub2e8\ub828\ud574 \ubcf4\uc790.");
@@ -1164,15 +1164,24 @@ namespace Level
                L" \u00b7 \ub5a8\uc5b4\uc9c4 \uc804\ub9ac\ud488\uc740 E\ub85c \ucc59\uae30\uc790.");
     }
 
-    bool FirstLevel::RespawnEnemy(Enemy& enemy)
+    bool FirstLevel::RespawnEnemy(Enemy& enemy,
+                                  const std::vector<Enemy*>& enemies,
+                                  std::optional<std::vector<Actor*>>& people)
     {
         Perf::Scope scope(Perf::Cpu::EnemyRespawn);
         if (spawnCandidates.empty())
         {
             return false;
         }
-        auto enemies = scene.Actors<Enemy>(ActorKind::Enemy);
-        auto people = scene.Actors<Actor>(ActorKind::Npc);
+        Perf::Count(Perf::Counter::EnemyListReuses);
+        if (people)
+        {
+            Perf::Count(Perf::Counter::NpcListReuses);
+        }
+        else
+        {
+            people.emplace(scene.Actors<Actor>(ActorKind::Npc));
+        }
         size_t start = size_t(random()) % spawnCandidates.size();
         for (size_t attempt = 0; attempt < 128 && attempt < spawnCandidates.size(); ++attempt)
         {
@@ -1189,7 +1198,7 @@ namespace Level
                 occupied = occupied || (other != &enemy && other->health > 0 &&
                                         Distance(p, other->WorldPosition()) < 2.5f);
             }
-            for (const Actor* person : people)
+            for (const Actor* person : *people)
             {
                 occupied = occupied || Distance(p, person->WorldPosition()) < 3;
             }
@@ -1223,7 +1232,7 @@ namespace Level
         attackAnimation = CharacterPresentation::AttackDuration;
         attackImpactPending = true;
         attackImpact = PlayerStrike::None;
-        UpdateActorModels();
+        UpdateActorModels(scene.Actors<Enemy>(ActorKind::Enemy));
         return true;
     }
 
@@ -1257,11 +1266,12 @@ namespace Level
         return ClearLine(hero, position) ? PlayerStrike::Hit : PlayerStrike::Obstructed;
     }
 
-    PlayerStrike FirstLevel::ResolveAttackImpact()
+    PlayerStrike FirstLevel::ResolveAttackImpact(const std::vector<Enemy*>& enemies)
     {
         Perf::Scope scope(Perf::Cpu::Combat);
+        Perf::Count(Perf::Counter::EnemyListReuses);
         PlayerStrike result = PlayerStrike::NoTarget;
-        for (Enemy* enemy : scene.Actors<Enemy>(ActorKind::Enemy))
+        for (Enemy* enemy : enemies)
         {
             if (enemy->health <= 0)
             {
@@ -1835,6 +1845,8 @@ namespace Level
     void FirstLevel::Update(float dt)
     {
         Perf::Scope scope(Perf::Cpu::WorldUpdate);
+        // These phases change beast state in place. Membership stays fixed during this update.
+        const auto enemies = scene.Actors<Enemy>(ActorKind::Enemy);
         UpdateHitFeedback(dt);
         dodgeRemaining = (std::max)(0.0f, dodgeRemaining - dt);
         dodgeCooldown = (std::max)(0.0f, dodgeCooldown - dt);
@@ -1846,7 +1858,7 @@ namespace Level
             attackImpactPending = false;
             if (Player().IsActive())
             {
-                attackImpact = ResolveAttackImpact();
+                attackImpact = ResolveAttackImpact(enemies);
             }
         }
         hurtFlash = (std::max)(0.0f, hurtFlash - dt);
@@ -1877,7 +1889,8 @@ namespace Level
 
         {
             Perf::Scope aiScope(Perf::Cpu::AI);
-            for (Enemy* instance : scene.Actors<Enemy>(ActorKind::Enemy))
+            std::optional<std::vector<Actor*>> respawnPeople;
+            for (Enemy* instance : enemies)
             {
                 Enemy& enemy = *instance;
                 Perf::Count(Perf::Counter::EnemiesUpdated);
@@ -1887,7 +1900,7 @@ namespace Level
                 if (enemy.health <= 0)
                 {
                     enemy.respawn -= dt;
-                    if (enemy.respawn <= 0 && !RespawnEnemy(enemy))
+                    if (enemy.respawn <= 0 && !RespawnEnemy(enemy, enemies, respawnPeople))
                     {
                         // Retry cheaply rather than forcing a spawn in a village or on a character.
                         enemy.respawn = .5f;
@@ -1974,6 +1987,7 @@ namespace Level
                 }
             }
         }
-        UpdateActorModels();
+        Perf::Count(Perf::Counter::EnemyListReuses);
+        UpdateActorModels(enemies);
     }
 } // namespace Level

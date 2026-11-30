@@ -77,6 +77,13 @@ $known = @(8, 0, 0); $next = $known.Clone()
 foreach ($edge in @(@(0,1), @(1,2))) { $next[$edge[1]] = $next[$edge[1]] -bor $known[$edge[0]] }
 if ($next[1] -ne 8 -or $next[2] -ne 0) { throw 'Rumours cascade without a later physical meeting.' }
 if ((Constant $layout 'RespawnDelaySeconds') -ne 2) { throw 'Fast respawn delay must be two seconds.' }
+$respawn = [regex]::Match($level, '(?s)bool FirstLevel::RespawnEnemy\(.*?(?=bool FirstLevel::Attack\()').Value
+if ($respawn.Contains('Actors<Enemy>') -or
+    $respawn -notmatch 'if \(people\)\s*\{\s*Perf::Count\(Perf::Counter::NpcListReuses\);\s*\}\s*else\s*\{\s*people.emplace\(scene.Actors<Actor>\(ActorKind::Npc\)\);' -or
+    -not $respawn.Contains('for (const Actor* person : *people)') -or
+    -not $respawn.Contains('other->health > 0') -or
+    -not $respawn.Contains('other->WorldPosition()'))
+{ throw 'Respawn must reuse candidate lists while checking the live health and positions of nearby actors.' }
 
 $damage = [regex]::Match($level, '(?s)bool FirstLevel::DamagePlayer\(.*?(?=void FirstLevel::RecoverPlayer)').Value
 $recovery = [regex]::Match($level, '(?s)void FirstLevel::RecoverPlayer\(.*?(?=bool FirstLevel::ConsumePlayerRecovery)').Value

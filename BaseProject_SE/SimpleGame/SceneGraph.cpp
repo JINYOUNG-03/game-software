@@ -124,6 +124,7 @@ bool SceneGraph::Destroy(ActorId id)
 
 std::vector<ActorId> SceneGraph::FindByKind(ActorKind kind, bool activeOnly) const
 {
+    Perf::Scope scope(Perf::Cpu::KindQuery);
     Perf::Count(Perf::Counter::KindQueries);
     std::vector<ActorId> result;
     if (size_t(kind) >= m_ByKind.size())

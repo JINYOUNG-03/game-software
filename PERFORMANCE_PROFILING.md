@@ -97,6 +97,15 @@
   `navigation_cells`를 함께 비교한다. 회차별 캐시 적중률은 hit / (hit + miss)다.
   reset bytes는 거리 배열을 초기화한 논리적 크기이며 GPU 업로드량이나 실제 메모리 대역폭이 아니다.
 
+## 업데이트 안에서 Actor 목록 재사용 (스키마 16)
+
+- 짐승 목록을 레벨 업데이트에서 한 번 모아 공격 타격 판정, 짐승 AI와 재생성, 자세 갱신에 사용한다.
+  주민 목록은 재생성 후보가 있을 때 처음 한 번 조회한다. 주민의 식량 거래는 NPC 업데이트가 모은 목록을 사용한다.
+  위치와 체력은 판정할 때 Actor에서 읽으므로 같은 업데이트에서 앞서 처리된 이동·사망·재생성을 반영한다.
+- `cpu_ms.kind_query`와 `kind_queries`로 SceneGraph의 종류별 ID 조회 시간과 횟수를 비교한다.
+  `enemy_list_reuses`, `npc_list_reuses`는 생략한 종류별 목록 조회 횟수다.
+  ID 조회 시간은 상위 CPU 스코프에 포함된다. ID를 포인터로 변환하는 시간은 상위 스코프에서 확인한다.
+
 ## 출력과 보존
 
 기본적으로 실행 중 지속 계측한다. 외부 서버로 전송하지 않는다.
@@ -126,7 +135,7 @@
 
 모든 CPU/GPU 시간은 ms, 크기는 bytes, 누적 이벤트는 count 단위다.
 안정적인 영문 snake_case 키를 사용한다. 스키마를 바꾸면 schema_version을 올린다.
-현재 스키마는 15이며 분석기는 기존 스키마 1~14 로그도 읽는다.
+현재 스키마는 16이며 분석기는 기존 스키마 1~15 로그도 읽는다.
 
 | 필드 | 의미 |
 |---|---|
@@ -148,6 +157,8 @@
 | counters.quad_instances / glyph_instances | 제출된 도형 수 / 그중 글리프 수. draw_calls와 구분 |
 | counters.upload_bytes / upload_calls / gpu_buffer_reuse | 버퍼·글리프 업로드와 GPU 배치 재사용 |
 | counters.actors_total / actors_visible / actors_culled / sort_items | 그래프 규모와 가시성·정렬 작업량 |
+| cpu_ms.kind_query / counters.kind_queries | SceneGraph의 종류별 ID 목록 조회 CPU 시간과 횟수 |
+| counters.enemy_list_reuses / npc_list_reuses | 레벨·주민 업데이트에서 재사용으로 생략한 짐승·주민 목록 조회 횟수 |
 | counters.model_cache_hit / model_cache_miss | 과거 스키마 호환용, 새 아틀라스 경로에서는 0 |
 | counters.minimap_cache_hit / minimap_cache_miss / glyph_cache_miss | 캐시 동작 |
 | counters.navigation_cells / collision_tests / enemies_updated / loot_updated | 게임플레이 작업량 |

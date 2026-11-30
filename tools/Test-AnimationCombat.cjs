@@ -50,6 +50,12 @@ for (const contract
     assert(attack.includes(contract), `Missing staged attack gate: ${contract}`);
 }
 const update = source.slice(source.indexOf("void FirstLevel::Update(float dt)"));
+assert.equal([...update.matchAll(/scene\.Actors<Enemy>\(ActorKind::Enemy\)/g)].length, 1);
+const impactAt = update.indexOf("ResolveAttackImpact(enemies)");
+const aiAt = update.indexOf("for (Enemy* instance : enemies)");
+const modelsAt = update.indexOf("UpdateActorModels(enemies)");
+assert(impactAt >= 0 && impactAt < aiAt && aiAt < modelsAt, "Shared beast list must preserve update order");
+assert(update.includes("RespawnEnemy(enemy, enemies, respawnPeople)"));
 assert(!update.includes("DamagePlayer("), "Touch damage remains in the AI movement loop");
 assert(update.includes("UpdateEnemyAttack(enemy, dt)"));
 assert(update.includes("BeginEnemyAttack(enemy, Player().Id())"));
@@ -64,7 +70,8 @@ assert(recovery.indexOf("CancelEnemyAttacksTargeting(hero.Id())") <
 assert(world.includes("level.CancelEnemyAttacksTargeting(victim.Id())"));
 assert(!world.includes("Hurt(npc, 5 + beast->kind"));
 assert(world.includes("level.BeginEnemyAttack(*beast, npc.Id())"));
-assert(world.indexOf("level.ConsumeEnemyAttackImpacts()") < world.indexOf("Step(*npc, dt)"));
+const npcTick = world.indexOf("Step(*npc, dt, npcs)");
+assert(npcTick > world.indexOf("level.ConsumeEnemyAttackImpacts()"));
 const game = read("SimpleGame.cpp");
 const playerStrike = source.match(/PlayerStrike FirstLevel::CheckPlayerStrike[\s\S]*?(?=PlayerStrike FirstLevel::ResolveAttackImpact)/)[0];
 for (const gate of ["distance > hintRange", "distance > attackRange", "distance <= 12",
@@ -90,6 +97,8 @@ const npcStep = world.match(/void World::Step[\s\S]*?(?=void World::SpreadRumors
 assert(npcBegin.includes("npc.attackTime = 0") && npcBegin.includes("npc.attackForward ="));
 assert(!/Damage(Player|Enemy)|Hurt\(|ResolveNpcHit\(/.test(npcBegin), "A new wind-up cannot deal damage");
 assert(npcStep.indexOf("AdvanceNpcAttack(npc, dt)") < npcStep.indexOf("level.MoveActor("));
+assert(npcStep.includes("for (Npc* merchant : npcs)") && npcStep.includes("merchant->IsActive()"));
+assert(!npcStep.includes("Actors<Npc>"), "Buying supplies must reuse the current update's NPC list");
 assert(!/Damage(Player|Enemy)|Hurt\(/.test(npcStep), "NPC movement cannot deal touch damage");
 assert(world.includes("npc->attackTime < 0 && npc->thinkTime <= 0"), "AI cannot retarget in mid-swing");
 for (const contract of ["previous < NpcAttackWindup", "previous + dt >= NpcAttackWindup",

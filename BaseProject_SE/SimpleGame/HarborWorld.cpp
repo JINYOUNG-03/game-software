@@ -1816,7 +1816,7 @@ namespace Harbor
         support.shadowWidth = 40;
     }
 
-    void World::Step(Npc& npc, float dt)
+    void World::Step(Npc& npc, float dt, const std::vector<Npc*>& npcs)
     {
         npc.cooldown = (std::max)(0.0f, npc.cooldown - dt);
         npc.threatTime = (std::max)(0.0f, npc.threatTime - dt);
@@ -1945,9 +1945,11 @@ namespace Harbor
         if (npc.job != Job::Raider && npc.health < npc.maxHealth / 2 && npc.food == 0 && npc.coins >= 8)
         {
             Perf::Scope tradeScope(Perf::Cpu::NpcTrade);
-            for (Npc* merchant : level.Scene().Actors<Npc>(ActorKind::Npc))
+            Perf::Count(Perf::Counter::NpcListReuses);
+            for (Npc* merchant : npcs)
             {
-                if (merchant != &npc && IsMerchant(*merchant) && merchant->health > 0 && merchant->food > 0 &&
+                if (merchant != &npc && IsMerchant(*merchant) && merchant->IsActive() &&
+                    merchant->health > 0 && merchant->food > 0 &&
                     WorldLayout::ShareMarket(npc.WorldPosition(), merchant->WorldPosition()) &&
                     Distance(merchant->WorldPosition(), npc.WorldPosition()) < 1.5f)
                 {
@@ -2151,7 +2153,7 @@ namespace Harbor
                 Think(*npc, npcs, beasts);
                 npc->thinkTime = 1.2f + float(npc->variant % 4) * .08f;
             }
-            Step(*npc, dt);
+            Step(*npc, dt, npcs);
         }
         {
             Perf::Scope story(Perf::Cpu::StoryUpdate);

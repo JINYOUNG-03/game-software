@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <random>
 #include <string>
 #include <vector>
@@ -323,8 +324,8 @@ namespace Level
         void RefreshActorObstacles() const;
         void AddProp(const Position& position, int kind, bool blocksMovement = false);
         Loot& AddLoot(const Position& position, LootKind kind, int amount);
-        void UpdateActorModels();
-        PlayerStrike ResolveAttackImpact();
+        void UpdateActorModels(const std::vector<Enemy*>& enemies);
+        PlayerStrike ResolveAttackImpact(const std::vector<Enemy*>& enemies);
         void UpdateEnemyAttack(Enemy& enemy, float dt);
         void CancelEnemyAttack(Enemy& enemy);
         void UpdateHitFeedback(float dt);
@@ -333,7 +334,9 @@ namespace Level
         Position ToGrid(const Position& world) const;
         Position ToWorld(const Position& grid) const;
         void Kill(Enemy& enemy, bool playerCredit);
-        bool RespawnEnemy(Enemy& enemy);
+        bool RespawnEnemy(Enemy& enemy,
+                          const std::vector<Enemy*>& enemies,
+                          std::optional<std::vector<Actor*>>& people);
         void RecoverPlayer();
         void Notify(const std::wstring& text);
     };

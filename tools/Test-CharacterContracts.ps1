@@ -20,7 +20,7 @@ foreach ($contract in @('firstLevel.HitFlash(actor)',
 foreach ($contract in @('Player().visualDirection = CharacterPresentation::ScreenDirection',
                        '"hero_idle"', 'SetPose(Player(),',
                        'attackCooldown = .48f', 'attackAnimation = CharacterPresentation::AttackDuration',
-                       'attackImpactPending = true', 'ResolveAttackImpact();', 'if (attackAnimation <= 0)'))
+                       'attackImpactPending = true', 'ResolveAttackImpact(enemies);', 'if (attackAnimation <= 0)'))
 {
     if (-not $level.Contains($contract)) { throw "Missing player animation contract: $contract" }
 }
