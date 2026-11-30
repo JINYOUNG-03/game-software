@@ -5,6 +5,7 @@ $openWorldRoot = Split-Path $PSScriptRoot -Parent
 $openWorldSourceRoot = Join-Path $openWorldRoot 'BaseProject_SE/SimpleGame'
 $layoutSource = Get-Content -Raw (Join-Path $openWorldSourceRoot 'WorldLayout.h')
 $levelSource = Get-Content -Raw (Join-Path $openWorldSourceRoot 'LevelOne.cpp')
+$levelHeader = Get-Content -Raw (Join-Path $openWorldSourceRoot 'LevelOne.h')
 $npcSource = Get-Content -Raw (Join-Path $openWorldSourceRoot 'HarborWorld.cpp')
 $renderSource = Get-Content -Raw (Join-Path $openWorldSourceRoot 'SimpleGame.cpp')
 $fontSource = Get-Content -Raw (Join-Path $openWorldSourceRoot 'KoreanFont.cpp')
@@ -74,6 +75,50 @@ if (-not $routeHint.Contains('navigationRoute.points[navigationRoute.waypoint]')
 if (-not $levelSource.Contains('Perf::Counter::QuestRouteCells : Perf::Counter::NpcPathCells') -or
     -not $levelSource.Contains('if (!Open(x, y))'))
 { throw 'Quest and NPC searches must use shared collision with separate profiling counters.' }
+
+$navigation = [regex]::Match($levelSource, '(?s)void FirstLevel::BuildNavigation\(.*?(?=bool FirstLevel::AllWalkableConnected)').Value
+$localRadius = [int][regex]::Match($levelHeader, 'LocalNavigationRadius = (\d+)').Groups[1].Value
+if ($localRadius -ne 16 -or
+    $navigation -notmatch 'localOnly && hasLocalField && x == localNavigationX && y == localNavigationY\s*&&\s*revision == localNavigationRevision' -or
+    -not $navigation.Contains('const auto revision = scene.CollisionRevision()') -or
+    -not $navigation.Contains('localNavigationRevision = revision;') -or
+    $navigation.IndexOf('LocalNavigationCacheHit') -lt 0 -or
+    $navigation.IndexOf('LocalNavigationCacheHit') -gt $navigation.IndexOf('std::fill_n') -or
+    $navigation -notmatch 'std::fill_n\(navigation.data\(\) \+ row \* MapSize \+ left, width, -1\)' -or
+    $navigation -notmatch 'navigation.fill\(-1\);\s*\}\s*localNavigationX = -1;' -or
+    -not $navigation.Contains('LocalNavigationResetBytes') -or
+    -not $navigation.Contains('std::abs(nx - x) + std::abs(ny - y) > LocalNavigationRadius'))
+{ throw 'Local navigation must invalidate by tile and collision version, and retain the full-field reset.' }
+
+# Probe the exact local-field reset bounds at interior, corner, and edge positions.
+$navigationResetProbes = 0
+foreach ($center in @(@(1, 1), @(1, 64), @(32, 1), @(192, 192), @(($mapSize - 2), ($mapSize - 2))))
+{
+    $cx, $cy = $center
+    $left = [Math]::Max(1, $cx - $localRadius)
+    $right = [Math]::Min($mapSize - 2, $cx + $localRadius)
+    $top = [Math]::Max(1, $cy - $localRadius)
+    $bottom = [Math]::Min($mapSize - 2, $cy + $localRadius)
+    $width = $right - $left + 1
+    $resetCells = $width * ($bottom - $top + 1)
+    if ($resetCells -le 0 -or $resetCells -gt [Math]::Pow(2 * $localRadius + 1, 2))
+    { throw 'Navigation reset range must stay within the clipped local box.' }
+    for ($dy = -$localRadius; $dy -le $localRadius; $dy++)
+    {
+        $reach = $localRadius - [Math]::Abs($dy)
+        for ($dx = -$reach; $dx -le $reach; $dx++)
+        {
+            $x = $cx + $dx
+            $y = $cy + $dy
+            if ($x -lt 1 -or $x -ge $mapSize - 1 -or $y -lt 1 -or $y -ge $mapSize - 1) { continue }
+            $rowStart = $y * $mapSize + $left
+            $cell = $y * $mapSize + $x
+            if ($y -lt $top -or $y -gt $bottom -or $cell -lt $rowStart -or $cell -ge $rowStart + $width)
+            { throw "Stale navigation distance could survive at $x,$y." }
+            $navigationResetProbes++
+        }
+    }
+}
 
 if ($npcSource.Contains('const int departures[]')) { throw 'Story still progresses by an automatic departure clock.' }
 $npcStep = [regex]::Match($npcSource, '(?s)void World::Step\(.*?(?=void World::Update\()').Value
@@ -213,6 +258,7 @@ if ($probes -eq 0) { throw 'No visible chunk coverage samples.' }
     area_ratio_from_48 = [Math]::Pow($mapSize / 48, 2); chunk_groups = $chunksPerSide * $chunksPerSide
     npc_appearance_count = $appearanceCount; raid_territory_separated = $true
     visible_chunk_probes = $probes; player_driven_story_contracts = $true; readable_ui_contracts = $true
+    local_navigation_reset_probes = $navigationResetProbes
     first_time_guidance_contracts = $true; npc_name_distance_tiles = [double]$nameDistance
     quest_route_reuse_and_invalidation = $true; quest_route_on_minimap = $true
     full_world_map_with_named_villages = $true

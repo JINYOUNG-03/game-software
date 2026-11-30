@@ -328,13 +328,55 @@ namespace Level
     void FirstLevel::BuildNavigation(bool localOnly)
     {
         Perf::Scope scope(Perf::Cpu::Navigation);
-        navigation.fill(-1);
-        Position gridPlayer = ToGrid(Player().WorldPosition());
-        int x = int(gridPlayer.x), y = int(gridPlayer.y);
+        const Position gridPlayer = ToGrid(Player().WorldPosition());
+        const int x = int(gridPlayer.x), y = int(gridPlayer.y);
+        const auto revision = scene.CollisionRevision();
+        const bool hasLocalField = localNavigationX >= 0;
+        if (localOnly && hasLocalField && x == localNavigationX && y == localNavigationY &&
+            revision == localNavigationRevision)
+        {
+            Perf::Count(Perf::Counter::LocalNavigationCacheHit);
+            return;
+        }
+
+        size_t resetCells = navigation.size();
+        if (localOnly && hasLocalField)
+        {
+            // Every cell written by the previous local search lies within this clipped box.
+            const int left = (std::max)(1, localNavigationX - LocalNavigationRadius);
+            const int right = (std::min)(MapSize - 2, localNavigationX + LocalNavigationRadius);
+            const int top = (std::max)(1, localNavigationY - LocalNavigationRadius);
+            const int bottom = (std::min)(MapSize - 2, localNavigationY + LocalNavigationRadius);
+            const int width = right - left + 1;
+            for (int row = top; row <= bottom; ++row)
+            {
+                std::fill_n(navigation.data() + row * MapSize + left, width, -1);
+            }
+            resetCells = size_t(width) * (bottom - top + 1);
+        }
+        else
+        {
+            navigation.fill(-1);
+        }
+
+        localNavigationX = -1;
+        if (localOnly)
+        {
+            Perf::Count(Perf::Counter::LocalNavigationCacheMiss);
+            Perf::Count(Perf::Counter::LocalNavigationResetBytes, resetCells * sizeof(navigation[0]));
+        }
+
         if (!Open(x, y))
         {
             return;
         }
+        if (localOnly)
+        {
+            localNavigationX = x;
+            localNavigationY = y;
+            localNavigationRevision = revision;
+        }
+
         std::queue<int> pending;
         int start = y * MapSize + x;
         navigation[start] = 0;
@@ -349,7 +391,7 @@ namespace Level
             for (int i = 0; i < 4; ++i)
             {
                 int nx = id % MapSize + dx[i], ny = id / MapSize + dy[i];
-                if (localOnly && std::abs(nx - x) + std::abs(ny - y) > 16)
+                if (localOnly && std::abs(nx - x) + std::abs(ny - y) > LocalNavigationRadius)
                 {
                     continue;
                 }

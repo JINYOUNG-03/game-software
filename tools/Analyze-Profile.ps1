@@ -10,7 +10,7 @@ $seen = [System.Collections.Generic.HashSet[string]]::new()
 
 function Add-ProfileRecord([hashtable]$record)
 {
-    if ($record.schema_version -notin @(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14) -or -not $record.session_id) { return }
+    if ($record.schema_version -notin @(1..15) -or -not $record.session_id) { return }
     $sessionId = [string]$record.session_id
     if (-not $sessions.ContainsKey($sessionId))
     {
@@ -71,8 +71,8 @@ function Add-ProfileRecord([hashtable]$record)
 if ($SelfTest)
 {
     @(
-        '{"schema_version":1,"session_id":"fixture","event":"frame","frame_id":1,"frame_interval_ms":10,"cpu_ms":{"update":2},"counters":{"draw_calls":8},"scene_state":{"paused":false},"log_dropped_total":0,"log_file_failed":false}',
-        '{"schema_version":14,"session_id":"fixture","event":"frame","frame_id":2,"frame_interval_ms":30,"cpu_ms":{"update":4},"counters":{"draw_calls":12},"scene_state":{"paused":false},"log_dropped_total":1,"log_file_failed":false}',
+        '{"schema_version":14,"session_id":"fixture","event":"frame","frame_id":1,"frame_interval_ms":10,"cpu_ms":{"update":2},"counters":{"draw_calls":8},"scene_state":{"paused":false},"log_dropped_total":0,"log_file_failed":false}',
+        '{"schema_version":15,"session_id":"fixture","event":"frame","frame_id":2,"frame_interval_ms":30,"cpu_ms":{"update":4},"counters":{"draw_calls":12,"local_navigation_cache_hit":1,"local_navigation_cache_miss":1,"local_navigation_reset_bytes":4356},"scene_state":{"paused":false},"log_dropped_total":1,"log_file_failed":false}',
         '{"schema_version":1,"session_id":"fixture","event":"gpu_frame","frame_id":1,"gpu_interval_ms":{"world":3}}',
         '{"schema_version":2,"session_id":"fixture","event":"world_state","frame_id":2,"world":{"world_minute":420,"npcs":[{"actor_id":10,"job":"raider","coins":35}]}}'
     ) | ForEach-Object { Add-ProfileRecord ($_ | ConvertFrom-Json -AsHashtable) }
@@ -125,12 +125,15 @@ if ($SelfTest)
 {
     if ($reports.Count -ne 1 -or $reports[0].fps -ne 50 -or $reports[0].frame_ms_p95 -ne 30 -or
         $reports[0].cpu_ms_mean.update -ne 3 -or $reports[0].counters_mean.draw_calls -ne 10 -or
+        $reports[0].counters_mean.local_navigation_cache_hit -ne 0.5 -or
+        $reports[0].counters_mean.local_navigation_cache_miss -ne 0.5 -or
+        $reports[0].counters_mean.local_navigation_reset_bytes -ne 2178 -or
         $reports[0].gpu_interval_ms_mean.world -ne 3 -or $reports[0].log_dropped_total -ne 1 -or
         $reports[0].world_state_samples -ne 1 -or $reports[0].last_world_state.npcs[0].coins -ne 35)
     { throw 'Profile analyzer self-test failed.' }
 }
 [pscustomobject]@{
-    schema_version = 14; event = 'profile_analysis'; invalid_json_lines = $invalidLines
+    schema_version = 15; event = 'profile_analysis'; invalid_json_lines = $invalidLines
     self_test = [bool]$SelfTest
     notes = @('CPU scopes are inclusive; do not sum nested scopes.',
               'GPU timestamp intervals can include CPU submission starvation; they are not GPU utilization.',

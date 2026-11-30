@@ -199,6 +199,9 @@ namespace Perf
         HuntHintCandidates,
         HuntHintMarkers,
         EnemyAttackCuesDrawn,
+        LocalNavigationCacheHit,
+        LocalNavigationCacheMiss,
+        LocalNavigationResetBytes,
         Count
     };
 

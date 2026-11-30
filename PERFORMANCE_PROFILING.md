@@ -85,6 +85,18 @@
 - 한글 폰트 초기화는 기존 `font_init`, 글리프 생성과 캐시 누락·업로드는 기존 키로 계속 계측한다.
   전환 범위·의존성·검사 방법은 [GLFW_MIGRATION.md](GLFW_MIGRATION.md)를 참고한다.
 
+## 짐승의 주변 길찾기 계측 (스키마 15)
+
+- 기존 0.35초 갱신 시점에 플레이어의 타일 좌표와 SceneGraph의 충돌 버전을 비교한다.
+  둘 다 같으면 짐승의 우회에 쓰는 거리 지도를 재사용한다. 플레이어가 다른 칸에 들어갔거나
+  통행 조건이 바뀌면 기존 반경 16칸과 이동 규칙으로 다시 계산한다.
+- 일반 재계산은 이전 거리 지도의 경계 안에서만 값을 초기화한다. 384×384 배열의
+  147,456칸 대신 내부에서는 최대 1,089칸을 비운다. 월드 생성의 전체 연결성 계산에는 전체 배열을 사용한다.
+- `cpu_ms.navigation`은 비교와 탐색을 포함한다. 같은 월드 시드에서 제자리와 이동 구간별로
+  `local_navigation_cache_hit`, `local_navigation_cache_miss`, `local_navigation_reset_bytes`와
+  `navigation_cells`를 함께 비교한다. 회차별 캐시 적중률은 hit / (hit + miss)다.
+  reset bytes는 거리 배열을 초기화한 논리적 크기이며 GPU 업로드량이나 실제 메모리 대역폭이 아니다.
+
 ## 출력과 보존
 
 기본적으로 실행 중 지속 계측한다. 외부 서버로 전송하지 않는다.
@@ -114,7 +126,7 @@
 
 모든 CPU/GPU 시간은 ms, 크기는 bytes, 누적 이벤트는 count 단위다.
 안정적인 영문 snake_case 키를 사용한다. 스키마를 바꾸면 schema_version을 올린다.
-현재 스키마는 14이며 분석기는 기존 스키마 1·2·3·4·5·6·7·8·9·10·11·12·13 로그도 읽는다.
+현재 스키마는 15이며 분석기는 기존 스키마 1~14 로그도 읽는다.
 
 | 필드 | 의미 |
 |---|---|
@@ -139,6 +151,7 @@
 | counters.model_cache_hit / model_cache_miss | 과거 스키마 호환용, 새 아틀라스 경로에서는 0 |
 | counters.minimap_cache_hit / minimap_cache_miss / glyph_cache_miss | 캐시 동작 |
 | counters.navigation_cells / collision_tests / enemies_updated / loot_updated | 게임플레이 작업량 |
+| counters.local_navigation_cache_hit / local_navigation_cache_miss / local_navigation_reset_bytes | 짐승의 주변 거리 지도 재사용·재계산 횟수와 재계산 때문에 초기화한 거리 배열의 바이트 수 |
 | counters.gpu_sample_skipped / gpu_samples_pending | GPU 결과 지연 시 누락/대기 상황 |
 | log_encode_ms / log_writer_ms_total | 렌더 스레드의 프레임 로그 인코딩 시간 / 저장 스레드 누적 작업 시간 |
 | summary.fps / frame_ms_mean / frame_ms_p95 / frame_ms_max | 약 1초 구간의 간격 통계 |

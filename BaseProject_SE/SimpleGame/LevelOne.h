@@ -274,6 +274,10 @@ namespace Level
 
         mutable std::array<Tile, MapSize * MapSize> tiles;
         std::array<int, MapSize * MapSize> navigation;
+        static constexpr int LocalNavigationRadius = 16;
+        int localNavigationX = -1;
+        int localNavigationY = -1;
+        std::uint64_t localNavigationRevision = 0;
         std::array<ActorId, WorldLayout::ChunksPerSide * WorldLayout::ChunksPerSide> terrainChunks{};
         std::array<ActorId, WorldLayout::ChunksPerSide * WorldLayout::ChunksPerSide> propChunks{};
         mutable std::vector<int> pathCost, pathParent;
