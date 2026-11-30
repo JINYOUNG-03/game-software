@@ -74,7 +74,7 @@ foreach ($operation in @('scene.Reset()', 'level.Generate(state.seed)', 'world.I
 {
     if (-not $restore.Contains($operation)) { throw "Missing checkpoint restoration: $operation" }
 }
-if ($restore -match '(?:OpenGate|ChooseRecord|CompleteFirstQuest|GainExperience)\(')
+if ($restore -match '(?:OpenGate|ChooseRecord|CompleteFirstQuest|GainExperience|AwardExperience)\(')
 { throw 'Restoration may not replay quest choices or award rewards.' }
 $gameSource = Get-Content -Raw (Join-Path $sourceCheckRoot 'SimpleGame.cpp')
 $keyCallback = [regex]::Match($gameSource, '(?s)void WindowKey\(.*?(?=void WindowMouse\()').Value

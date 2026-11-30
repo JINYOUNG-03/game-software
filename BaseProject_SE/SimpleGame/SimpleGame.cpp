@@ -1659,10 +1659,13 @@ namespace
         {
             renderer->DrawSolidRect(560 + xpWidth * .5f, 84, xpWidth, 7, .45f, .66f, .47f, 1);
         }
-        const std::wstring points = stats.points > 0 ? L"TAB \ub2a5\ub825 \ubc30\ubd84 \u00b7 " +
-                                                           std::to_wstring(stats.points) + L"\uc810"
-                                                     : L"I / TAB \uac00\ubc29";
-        DrawText(780, 65, points.c_str(), .97f, .8f, .49f);
+        const bool levelUp = firstLevel.HasRecentLevelUp();
+        const std::wstring points = stats.points > 0
+                                        ? (levelUp ? L"\ub808\ubca8\uc5c5 \u00b7 TAB \ubc30\ubd84 "
+                                                   : L"TAB \ub2a5\ub825 \ubc30\ubd84 \u00b7 ") +
+                                              std::to_wstring(stats.points) + L"\uc810"
+                                        : L"I / TAB \uac00\ubc29";
+        DrawText(780, 65, points.c_str(), .97f, levelUp ? .94f : .8f, .49f);
 
         if (!journalPanel && !harbor.Conversation().Active())
         {
@@ -1747,12 +1750,13 @@ namespace
         }
     }
 
-    const wchar_t* InventoryDescription(Inventory::Item item)
+    std::wstring InventoryDescription(Inventory::Item item, const Level::Stats& stats)
     {
         switch (item)
         {
         case Inventory::Item::Potion:
-            return L"\uc4f4 \uc57d\uc774\uc9c0\ub9cc \uc0c1\ucc98\uc5d0\ub294 \uc798 \ub4e4\uc5b4\uc694. \uccb4\ub825\uc744 45\ub9cc\ud07c \ud68c\ubcf5\ud574\uc694.";
+            return L"\uccb4\ub825\uc744 \ucd5c\ub300 " + std::to_wstring(stats.PotionHealing()) +
+                   L" \ud68c\ubcf5\ud574\uc694.";
         case Inventory::Item::Coins:
             return L"\uc7a5\ud130\uc5d0\uc11c \ubb3c\uac74\uc744 \uc0ac\uace0\ud314 \ub54c \uc4f0\ub294 \ub3c8\uc774\uc5d0\uc694.";
         case Inventory::Item::Hide:
@@ -1906,8 +1910,10 @@ namespace
                  .46f);
         for (int attribute = 1; attribute <= Inventory::AttributeCount; ++attribute)
         {
+            Level::Stats next = stats;
+            next.Allocate(attribute);
             const std::wstring label =
-                std::to_wstring(attribute) + L"  " + Level::DescribeAttributeBonus(attribute);
+                std::to_wstring(attribute) + L"  " + Level::DescribeAttributeChange(stats, next, attribute);
             DrawText(Inventory::AttributeLeft + 8,
                      Inventory::AttributeRowTop(attribute) + 16,
                      label.c_str(),
@@ -1915,6 +1921,12 @@ namespace
                      stats.points > 0 ? .95f : .72f,
                      .69f);
         }
+        const std::wstring potionEffect =
+            L"\ud68c\ubcf5\uc57d " + std::to_wstring(stats.PotionHealing()) +
+            (stats.vitality < Level::Stats::PotionVitalityLimit
+                 ? L" \u00b7 \ud65c\ub825\ub2f9 +" + std::to_wstring(Level::Stats::PotionVitalityBonus)
+                 : L" \u00b7 \ud6a8\uacfc \uc0c1\ud55c");
+        DrawText(188, 700, potionEffect.c_str(), .72f, .79f, .75f);
         DrawText(
             490,
             194,
@@ -1948,7 +1960,7 @@ namespace
             .98f,
             .84f,
             .52f);
-        DrawWrapped(502, 637, InventoryDescription(selected.item), 580, 2);
+        DrawWrapped(502, 637, InventoryDescription(selected.item, stats), 580, 2);
         DrawText(992,
                  679,
                  selected.item == Inventory::Item::Potion ? L"E / ENTER \uc0ac\uc6a9"
@@ -3046,11 +3058,6 @@ namespace
             firstLevel.UsePotion();
             potionPressed = false;
         }
-        if (attributePressed)
-        {
-            firstLevel.Allocate(attributePressed);
-            attributePressed = 0;
-        }
         if (keys[' '] && !queuedDodge)
         {
             firstLevel.Attack();
@@ -3309,10 +3316,6 @@ void KeyDown(unsigned char key)
         if (key == 'q')
         {
             potionPressed = true;
-        }
-        if (key >= '1' && key <= '3')
-        {
-            attributePressed = key - '0';
         }
     }
 }

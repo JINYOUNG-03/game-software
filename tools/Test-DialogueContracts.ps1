@@ -14,7 +14,7 @@ function World-Method([string]$name, [string]$next)
 }
 
 $talk = World-Method 'Talk' 'InteractSite'
-foreach ($forbidden in @('briefed = true', 'returned = true', 'GainExperience(', 'knowledge |='))
+foreach ($forbidden in @('briefed = true', 'returned = true', 'AwardExperience(', 'GainExperience(', 'knowledge |='))
 {
     if ($talk.Contains($forbidden)) { throw "Opening E dialogue still performs action: $forbidden" }
 }
@@ -41,7 +41,7 @@ if ($review -notmatch 'if \(dialogue.Active\(\) && dialogue.HasPreviousPage\(\)\
 { throw 'Dialogue review must follow visited pages without changing the live page or replaying choices.' }
 $complete = World-Method 'CompleteFirstQuest' 'ChooseDialogue'
 if (-not $complete.Contains('returned || questStep != ReportSluice') -or
-    [regex]::Matches($world, 'level.stats.GainExperience\(120\)').Count -ne 1)
+    [regex]::Matches($world, 'level\.AwardExperience\(120\)').Count -ne 1)
 { throw 'First quest reward is not guarded/centralized.' }
 $hideJob = World-Method 'BeginHideJob' 'BeginLedgerAccount'
 foreach ($forbidden in @('hideJob =', 'level.stats.hides -=', 'level.stats.coins +='))
@@ -114,7 +114,7 @@ $stops = [regex]::Match($world, '(?s)constexpr TrailStop\s+TrailStops\[\]\s*=\s*
 $trailSites = [regex]::Matches($stops, '\{\s*(\d+),').ForEach({ $_.Groups[1].Value }) -join ','
 if ($trailSites -ne '4,5,6,8') { throw 'Trail must visit Solbaram, Gingil, Eunsol and Deulsaem in order.' }
 $trailDialogue = World-Method 'BeginTrailDialogue' 'ApplyTrailChoice'
-foreach ($forbidden in @('GainExperience(', '++trailClues', 'trailNotice = '))
+foreach ($forbidden in @('AwardExperience(', 'GainExperience(', '++trailClues', 'trailNotice = '))
 {
     if ($trailDialogue.Contains($forbidden)) { throw "Opening the trail board changes progress: $forbidden" }
 }
@@ -127,8 +127,8 @@ foreach ($contract in @('!returned || trailNotice != TrailNotice::None || board 
     if (-not $trailCommit.Contains($contract)) { throw "Missing trail commit guard: $contract" }
 }
 if (-not $choose.Contains('ApplyTrailChoice(dialogue.source, selected.effect)') -or
-    [regex]::Matches($world, 'level.stats.GainExperience\(40\)').Count -ne 1 -or
-    [regex]::Matches($world, 'level.stats.GainExperience\(100\)').Count -ne 1)
+    [regex]::Matches($world, 'level\.AwardExperience\(40\)').Count -ne 1 -or
+    [regex]::Matches($world, 'level\.AwardExperience\(100\)').Count -ne 1)
 { throw 'Trail progress and one-time rewards must be committed by explicit dialogue choice.' }
 if (-not (World-Method 'InteractSite' 'Reveal').Contains('landmark.Id() == ObjectiveTarget()') -or
     $world -notmatch 'trailNotice == TrailNotice::None\s*\? sites\[TrailStops\[trailClues\]\.site\]\s*:\s*TrailAftermathTarget\(\)')

@@ -57,6 +57,8 @@ namespace Level
         static constexpr int StrengthBonus = 3;
         static constexpr int VitalityBonus = 15;
         static constexpr int ResilienceBonus = 2;
+        static constexpr int PotionVitalityBonus = 3;
+        static constexpr int PotionVitalityLimit = 10;
 
         int level = 1;
         int experience = 0;
@@ -75,11 +77,12 @@ namespace Level
         int MaxHealth() const;
         int Attack() const;
         int Defense() const;
+        int PotionHealing() const;
         void GainExperience(int amount);
         bool Allocate(int attribute);
     };
 
-    std::wstring DescribeAttributeBonus(int attribute);
+    std::wstring DescribeAttributeChange(const Stats& before, const Stats& after, int attribute);
 
     struct Enemy : public Actor
     {
@@ -189,6 +192,13 @@ namespace Level
                                        PathPurpose purpose = PathPurpose::Npc) const;
         bool CanPickUp(const Loot& loot) const;
         bool PickUp(ActorId target);
+        void AwardExperience(int amount);
+
+        bool HasRecentLevelUp() const
+        {
+            return levelUpNoticeTime > 0;
+        }
+
         void UsePotion();
         void Allocate(int attribute);
         bool Walkable(float x, float y) const;
@@ -293,6 +303,7 @@ namespace Level
         PlayerStrike attackImpact = PlayerStrike::None;
         bool playerRecovered = false;
         float navigationTime = 0;
+        float levelUpNoticeTime = 0;
         float invulnerability = 0;
         float dodgeRemaining = 0;
         float dodgeCooldown = 0;

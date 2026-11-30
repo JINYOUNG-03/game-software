@@ -49,6 +49,11 @@ namespace Level
         return 2 + (level - 1) + resilience * ResilienceBonus;
     }
 
+    int Stats::PotionHealing() const
+    {
+        return 45 + (std::min)(vitality, PotionVitalityLimit) * PotionVitalityBonus;
+    }
+
     void Stats::GainExperience(int amount)
     {
         totalExperience += amount;
@@ -483,6 +488,7 @@ namespace Level
         invulnerability = 2;
         navigationTime = 0;
         hurtFlash = 0;
+        levelUpNoticeTime = 0;
         stats.health = stats.MaxHealth();
 
         std::uniform_int_distribution<int> coordinate(3, MapSize - 4);
@@ -1074,6 +1080,16 @@ namespace Level
         return true;
     }
 
+    void FirstLevel::AwardExperience(int amount)
+    {
+        const int previousLevel = stats.level;
+        stats.GainExperience(amount);
+        if (stats.level > previousLevel)
+        {
+            levelUpNoticeTime = 6;
+        }
+    }
+
     void FirstLevel::Kill(Enemy& enemy, bool playerCredit)
     {
         CancelEnemyAttack(enemy);
@@ -1087,9 +1103,8 @@ namespace Level
             return;
         }
         ++stats.kills;
-        int previousLevel = stats.level;
-        int reward = 25 + enemy.kind * 10;
-        stats.GainExperience(reward);
+        const int reward = 25 + enemy.kind * 10;
+        AwardExperience(reward);
 
         // Kill state changes before rewards; a held attack cannot award XP twice.
         auto existing = scene.FindByKind(ActorKind::Loot, false);
@@ -1103,17 +1118,8 @@ namespace Level
         AddLoot(enemy.WorldPosition(), LootKind::Coins, 3 + enemy.kind * 2);
         const LootKind material = enemy.kind != 0 && random() % 3 == 0 ? LootKind::Potion : LootKind::Hide;
         AddLoot(enemy.WorldPosition(), material, 1);
-        if (stats.level > previousLevel)
-        {
-            Notify(
-                L"\ub808\ubca8 " + std::to_wstring(stats.level) +
-                L" \ub2ec\uc131 \u00b7 TAB\uc5d0\uc11c \ub2a5\ub825\uce58 \ubc30\ubd84 \u00b7 E\ub85c \uc804\ub9ac\ud488 \uc90d\uae30");
-        }
-        else
-        {
-            Notify(L"\uacbd\ud5d8\uce58 +" + std::to_wstring(reward) +
-                   L" \u00b7 \ub5a8\uc5b4\uc9c4 \uc804\ub9ac\ud488\uc740 E\ub85c \ucc59\uae30\uc790.");
-        }
+        Notify(L"\uacbd\ud5d8\uce58 +" + std::to_wstring(reward) +
+               L" \u00b7 \ub5a8\uc5b4\uc9c4 \uc804\ub9ac\ud488\uc740 E\ub85c \ucc59\uae30\uc790.");
     }
 
     bool FirstLevel::RespawnEnemy(Enemy& enemy)
@@ -1727,22 +1733,32 @@ namespace Level
             Notify(L"\uccb4\ub825\uc774 \uc774\ubbf8 \uac00\ub4dd \ucc3c\ub2e4.");
             return;
         }
-        const int healed = (std::min)(45, maxHealth - stats.health);
+        const int healed = (std::min)(stats.PotionHealing(), maxHealth - stats.health);
         --stats.potions;
         stats.health += healed;
         Notify(L"\ud68c\ubcf5\uc57d \uc0ac\uc6a9 \u00b7 \uccb4\ub825 +" + std::to_wstring(healed));
     }
 
-    std::wstring DescribeAttributeBonus(int attribute)
+    std::wstring DescribeAttributeChange(const Stats& before, const Stats& after, int attribute)
     {
+        const auto describe = [](const wchar_t* label, int current, int next)
+        {
+            std::wstring text = label + std::to_wstring(current);
+            if (current != next)
+            {
+                text += L" \u2192 " + std::to_wstring(next);
+            }
+            return text;
+        };
+
         switch (attribute)
         {
         case 1:
-            return L"\uacf5\uaca9\ub825 +" + std::to_wstring(Stats::StrengthBonus);
+            return describe(L"\uacf5\uaca9\ub825 ", before.Attack(), after.Attack());
         case 2:
-            return L"\ucd5c\ub300 \uccb4\ub825 +" + std::to_wstring(Stats::VitalityBonus);
+            return describe(L"\ucd5c\ub300 \uccb4\ub825 ", before.MaxHealth(), after.MaxHealth());
         case 3:
-            return L"\ubc29\uc5b4\ub825 +" + std::to_wstring(Stats::ResilienceBonus);
+            return describe(L"\ubc29\uc5b4\ub825 ", before.Defense(), after.Defense());
         default:
             return {};
         }
@@ -1750,10 +1766,16 @@ namespace Level
 
     void FirstLevel::Allocate(int attribute)
     {
+        const Stats before = stats;
         if (stats.Allocate(attribute))
         {
-            Notify(DescribeAttributeBonus(attribute) + L" \u00b7 \ub0a8\uc740 \uc810\uc218 " +
-                   std::to_wstring(stats.points));
+            std::wstring change = DescribeAttributeChange(before, stats, attribute);
+            if (before.PotionHealing() != stats.PotionHealing())
+            {
+                change += L" \u00b7 \ud68c\ubcf5\uc57d " + std::to_wstring(before.PotionHealing()) +
+                          L" \u2192 " + std::to_wstring(stats.PotionHealing());
+            }
+            Notify(change + L" \u00b7 \ub0a8\uc740 \uc810\uc218 " + std::to_wstring(stats.points));
         }
         else
         {
@@ -1788,6 +1810,7 @@ namespace Level
         hurtFlash = (std::max)(0.0f, hurtFlash - dt);
         invulnerability = (std::max)(0.0f, invulnerability - dt);
         messageTime -= dt;
+        levelUpNoticeTime = (std::max)(0.0f, levelUpNoticeTime - dt);
         navigationTime -= dt;
         if (navigationTime <= 0)
         {

@@ -1689,7 +1689,7 @@ namespace Harbor
             level.CancelEnemyAttacksTargeting(victim.Id());
             if (attacker == level.Player().Id())
             {
-                level.stats.GainExperience(12);
+                level.AwardExperience(12);
                 ++level.stats.kills;
             }
             Perf::Count(Perf::Counter::NpcDeaths);
@@ -2316,7 +2316,7 @@ namespace Harbor
             return;
         }
         returned = true;
-        level.stats.GainExperience(120);
+        level.AwardExperience(120);
         level.stats.coins += 20;
         ReactToPlayer(
             L"\ubb34\uc5f0\ud56d \uc758\ub8b0 \uc644\ub8cc. \ud488\uc0af 20\ub0e5\uacfc \uacbd\ud5d8\uce58 120\uc744 \ubc1b\uc558\ub2e4. \uc7a5\ubd80\uc758 \uc218\ub808\uafbc \ub3c4\uc7a5\uc744 \ub530\ub77c \uc194\ubc14\ub78c\uc73c\ub85c \uac00 \ubcf4\uc790.");
@@ -2802,7 +2802,7 @@ namespace Harbor
             }
             if (trailClues == 0)
             {
-                level.stats.GainExperience(40);
+                level.AwardExperience(40);
             }
             Event(TrailStops[trailClues].result);
             ++trailClues;
@@ -2814,7 +2814,7 @@ namespace Harbor
                 return;
             }
             trailNotice = effect == DialogueEffect::PostTrailNames ? TrailNotice::Names : TrailNotice::Route;
-            level.stats.GainExperience(100);
+            level.AwardExperience(100);
             consequence = TrailResult();
             Event(consequence + L" \u00b7 \uacbd\ud5d8\uce58 100");
         }

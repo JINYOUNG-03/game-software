@@ -9,6 +9,8 @@ const inventory = read("InventoryPresentation.h");
 const level = read("LevelOne.cpp");
 const game = read("SimpleGame.cpp");
 const world = read("HarborWorld.cpp");
+const trade = read("HarborTrade.cpp");
+const statsHeader = read("LevelOne.h");
 const renderer = read("RendererModels.cpp");
 const shader = read("Shaders/SolidRect.fs");
 const number = name => Number(inventory.match(new RegExp("\\b" + name + " = ([\\d.]+)"))[1]);
@@ -45,8 +47,16 @@ assert(attributeLeft + attributeWidth < x0 && attributeHeight < attributeStride)
 assert(attributeTop + 2 * attributeStride + attributeHeight < 685);
 assert(game.includes("Inventory::HitAttribute(clickX, clickY)"));
 assert(game.includes("!attributePressed && clickedAttribute"));
-assert(game.includes("Level::DescribeAttributeBonus(attribute)"));
-assert(level.includes("Notify(DescribeAttributeBonus(attribute)"));
+assert(game.includes("Level::Stats next = stats;") && game.includes("next.Allocate(attribute);"));
+assert(game.includes("Level::DescribeAttributeChange(stats, next, attribute)"));
+assert(level.includes("DescribeAttributeChange(before, stats, attribute)"));
+assert.equal([...game.matchAll(/firstLevel\.Allocate\(attributePressed\)/g)].length, 1);
+const award = level.match(/void FirstLevel::AwardExperience\(int amount\)[\s\S]*?(?=void FirstLevel::Kill)/)[0];
+assert(award.includes("stats.GainExperience(amount)") && award.includes("stats.level > previousLevel") &&
+       award.includes("levelUpNoticeTime = 6;"));
+assert(level.includes("AwardExperience(reward)") && !world.includes(".stats.GainExperience("));
+for (const xp of [12, 40, 100, 120])
+    assert(world.includes(`level.AwardExperience(${xp})`));
 const move = (selected, delta) => {
     let row = Math.floor(selected / columns), column = selected % columns;
     if (Math.abs(delta) === columns)
@@ -90,16 +100,32 @@ assert(game.includes("paused || helpVisible || statsPanel || harbor.Conversation
 const hud = game.match(/void DrawHud\(\)[\s\S]*?(?=const wchar_t\* InventoryName)/)[0];
 assert(hud.includes("float(stats.health) / maxHealth") && hud.includes("healthRatio <= .30f"));
 assert(hud.includes("if (lowHealth && !WorldPaused())") && hud.includes("stats.potions > 0"));
-const potion = level.match(/void FirstLevel::UsePotion\(\)[\s\S]*?(?=std::wstring DescribeAttributeBonus)/)[0];
+assert(hud.includes("firstLevel.HasRecentLevelUp()"));
+const potion = level.match(/void FirstLevel::UsePotion\(\)[\s\S]*?(?=std::wstring DescribeAttributeChange)/)[0];
 const consumed = potion.indexOf("--stats.potions");
 for (const guard of ["if (stats.potions <= 0)", "if (stats.health >= maxHealth)"])
 {
     const checked = potion.indexOf(guard);
     assert(checked >= 0 && checked < consumed);
 }
-assert(potion.includes("(std::min)(45, maxHealth - stats.health)") &&
+assert(potion.includes("(std::min)(stats.PotionHealing(), maxHealth - stats.health)") &&
        potion.includes("stats.health += healed") && potion.includes("std::to_wstring(healed)"),
        "The displayed amount must match the healing actually applied");
+assert(game.includes("InventoryDescription(selected.item, stats)") &&
+       game.includes("std::to_wstring(stats.PotionHealing())") &&
+       trade.includes("std::to_wstring(stats.PotionHealing())"));
+const potionRule = level.match(/return (\d+) \+ \(std::min\)\(vitality, PotionVitalityLimit\) \* PotionVitalityBonus;/);
+const potionBase = Number(potionRule[1]);
+const perVitality = Number(statsHeader.match(/PotionVitalityBonus = (\d+)/)[1]);
+const vitalityLimit = Number(statsHeader.match(/PotionVitalityLimit = (\d+)/)[1]);
+const potionCapacity = vitality => potionBase + Math.min(vitality, vitalityLimit) * perVitality;
+for (const [vitality, expected] of [[0, 45], [1, 48], [9, 72], [10, 75], [11, 75], [58, 75]])
+{
+    assert.equal(potionCapacity(vitality), expected);
+}
+assert.equal(Math.min(potionCapacity(0), 49), 45);
+assert.equal(Math.min(potionCapacity(10), 49), 49);
+assert.equal(Math.min(potionCapacity(10), 120), 75);
 const update = game.slice(game.indexOf("void Update(float dt)"),
                           game.indexOf("} // namespace", game.indexOf("void Update(float dt)")));
 assert(update.indexOf("UpdateInventoryInput()") < update.indexOf("firstLevel.MovePlayer"));
@@ -118,7 +144,7 @@ for (const bounds of [[ 23, 93 ], [ 110, 105 ], [ 1, 1 ]])
     const fit = Math.min(190 / (bounds[0] * 1.4), 192 / bounds[1]);
     assert(bounds[0] * 1.4 * fit <= 190.0001 && bounds[1] * fit <= 192.0001);
 }
-assert(read("LevelOne.h").includes("std::array<ActorId, 48> impactActors"));
+assert(statsHeader.includes("std::array<ActorId, 48> impactActors"));
 const report = level.match(/void FirstLevel::ReportHit[\s\S]*?(?=void FirstLevel::UpdateHitFeedback)/)[0];
 assert(!report.includes("scene.Create"), "Impact allocation must be pooled, not per hit");
 assert(report.includes("nextImpact = (nextImpact + 1) % impactCount"));
@@ -163,6 +189,8 @@ console.log(JSON.stringify({
     slot_geometry_probes : 120,
     ownership_source : "existing_stats_and_actor_holders",
     impact_pool_capacity : 48,
+    shared_potion_capacity : true,
+    attribute_previews_use_allocation_rules : true,
     stress_hits : 200,
     misses_have_no_contact_effect : true,
     game_build_performed : false,

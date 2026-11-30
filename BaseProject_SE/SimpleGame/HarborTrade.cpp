@@ -122,7 +122,8 @@ namespace Harbor
         {
             add(TradeAction::BuyPotion,
                 L"\ud68c\ubcf5\uc57d \uad6c\ub9e4",
-                L"\uccb4\ub825\uc744 45 \ud68c\ubcf5\ud55c\ub2e4. \uac00\ubc29\uc774\ub098 Q\ub85c \ub9c8\uc2e4 \uc218 \uc788\ub2e4.",
+                L"\uccb4\ub825\uc744 \ucd5c\ub300 " + std::to_wstring(stats.PotionHealing()) +
+                    L" \ud68c\ubcf5\ud55c\ub2e4. \uac00\ubc29\uc774\ub098 Q\ub85c \ub9c8\uc2e4 \uc218 \uc788\ub2e4.",
                 goods.potionPrice,
                 npc->food,
                 TransferLimit(stats.coins, npc->food, goods.potionPrice, stats.potions, npc->coins),

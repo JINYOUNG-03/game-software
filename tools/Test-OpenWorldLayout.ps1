@@ -82,7 +82,7 @@ if ($npcStep.Contains('Disclose(&npc)') -or $npcStep.Contains('Transfer(artifact
 foreach ($contract in @('World::Objective()', 'World::ObjectiveTarget()', 'World::UpdateQuest()',
                        'ChooseRecord(RecordChoice::Public)', 'recordChoice == RecordChoice::Authority',
                        'recordChoice == RecordChoice::Sold', 'level.DrainFloodedLane()',
-                       'level.stats.GainExperience(120)', 'level.stats.GainExperience(40)'))
+                       'level.AwardExperience(120)', 'level.AwardExperience(40)'))
 {
     if (-not $npcSource.Contains($contract)) { throw "Missing player progression contract: $contract" }
 }
