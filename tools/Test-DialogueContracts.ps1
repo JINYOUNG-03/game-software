@@ -118,7 +118,7 @@ foreach ($forbidden in @('GainExperience(', '++trailClues', 'trailNotice = '))
 {
     if ($trailDialogue.Contains($forbidden)) { throw "Opening the trail board changes progress: $forbidden" }
 }
-$trailCommit = World-Method 'ApplyTrailChoice' 'Talk'
+$trailCommit = [regex]::Match($world, '(?s)void World::ApplyTrailChoice\(.*?(?=ActorId World::TrailAftermathTarget\()').Value
 foreach ($contract in @('!returned || trailNotice != TrailNotice::None || board != sites[TrailStops[trailClues].site]',
                        'level.ClearLine(hero, position)', 'trailClues < TrailClueCount', '++trailClues',
                        'effect != DialogueEffect::RecordTrailClue', 'DialogueEffect::PostTrailNames',
@@ -131,8 +131,25 @@ if (-not $choose.Contains('ApplyTrailChoice(dialogue.source, selected.effect)') 
     [regex]::Matches($world, 'level.stats.GainExperience\(100\)').Count -ne 1)
 { throw 'Trail progress and one-time rewards must be committed by explicit dialogue choice.' }
 if (-not (World-Method 'InteractSite' 'Reveal').Contains('landmark.Id() == ObjectiveTarget()') -or
-    -not $world.Contains('trailNotice == TrailNotice::None ? sites[TrailStops[trailClues].site] : InvalidActorId'))
+    $world -notmatch 'trailNotice == TrailNotice::None\s*\? sites\[TrailStops\[trailClues\]\.site\]\s*:\s*TrailAftermathTarget\(\)')
 { throw 'The marked board and interactive board must use the same route.' }
+
+$aftermathRows = [regex]::Match($world, '(?s)constexpr AftermathBeat TrailAftermath\[\] = \{(.*?)\};').Groups[1].Value
+$aftermathTargets = [regex]::Matches($aftermathRows, '\{\s*(-?\d+),').ForEach({ $_.Groups[1].Value }) -join ','
+if ($aftermathTargets -ne '0,-1,1,0')
+{ throw 'The named notice must lead to Junchi and the board, the route-only notice to Sodam and Junchi.' }
+$aftermathTarget = [regex]::Match($world, '(?s)ActorId World::TrailAftermathTarget\(.*?(?=void World::BeginTrailAftermathDialogue\()').Value
+$aftermathDialogue = World-Method 'BeginTrailAftermathDialogue' 'ApplyTrailAftermathChoice'
+$aftermathCommit = [regex]::Match($world, '(?s)void World::ApplyTrailAftermathChoice\(.*?(?=Npc\* World::NearbyQuestSpeaker\()').Value
+if (-not $aftermathTarget.Contains('trailAftermathStep >= TrailAftermathStepCount') -or
+    -not $aftermathTarget.Contains('CanHearFrom(person) && person->IsVisible()') -or
+    -not $aftermathTarget.Contains('return sites[TrailStops[TrailClueCount].site]') -or
+    -not $aftermathDialogue.Contains('readNote ? beat.note : beat.text') -or
+    $aftermathDialogue.Contains('++trailAftermathStep') -or
+    -not $choose.Contains('ApplyTrailAftermathChoice(dialogue.source)') -or
+    -not $aftermathCommit.Contains('source != TrailAftermathTarget()') -or
+    -not $aftermathCommit.Contains('++trailAftermathStep'))
+{ throw 'The aftermath must retain a board fallback and progress only by confirming the current target.' }
 if (-not $build.Contains('npc->knowledge & (Knowledge::TrailNames | Knowledge::TrailRoute)') -or
     -not (World-Method 'SpreadRumors' 'UpdateVillageStatistics').Contains('level.ClearLine(npc->WorldPosition(), board)'))
 { throw 'Posted rumors must start in sight of the board and drive NPC dialogue through NPC knowledge.' }

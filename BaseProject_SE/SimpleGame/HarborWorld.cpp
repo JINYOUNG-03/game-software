@@ -165,6 +165,62 @@ namespace Harbor
 
         constexpr size_t TrailClueCount = std::size(TrailStops) - 1;
 
+        struct AftermathBeat
+        {
+            int resident;
+            const wchar_t* speaker;
+            const wchar_t* action;
+            const wchar_t* reason;
+            const wchar_t* text;
+            const wchar_t* note;
+            const wchar_t* choice;
+            const wchar_t* result;
+        };
+
+        constexpr AftermathBeat TrailAftermath[] = {
+            {0,
+             L"\uc900\uce58",
+             L"\uc900\uce58\ub97c \ucc3e\uc544 \uacf5\uace0 \ub4a4\uc5d0 \ubb34\uc2a8 \uc77c\uc774 \uc788\uc5c8\ub294\uc9c0 \ub4e3\uae30",
+             L"\uc774\ub984\uc744 \ubcf8 \uac00\uc871\ub4e4\uc774 \ub4e4\uc0d8\uc5d0 \ucc3e\uc544\uc654\ub2e4. \uacf5\uace0\uc5d0 \uc774\ub984\uc774 \uc624\ub978 \uc900\uce58\ub3c4 \ud560 \ub9d0\uc774 \uc788\ub2e4\uace0 \ud55c\ub2e4.",
+             L"\ub0b4 \uc774\ub984\uc744 \ubcf4\uace0 \ub3cc\uc774 \ub538 \uc18c\ub2f4\uc774\uac00 \ucc3e\uc544\uc654\uc5b4. \uc544\ubc84\uc9c0\uac00 \ub9c8\uc9c0\ub9c9\uc5d0 \uc5b4\ub514\ub85c \uac14\ub294\uc9c0 \ubb3c\uc5c8\uc9c0. \uadf8\ub7f0\ub370 \uc57d\uc774 \uc0ac\ub77c\uc9c4 \uc77c\uae4c\uc9c0 \ub0b4 \ud0d3\uc774\ub77c\ub294 \uc18c\ubb38\uc774 \ub3cc\uc544. \uc624\ub298 \uc544\uce68\uc5d4 \ub9e1\ub358 \uc9d0\ub3c4 \ub2e4\ub978 \uc0ac\ub78c\uc5d0\uac8c \ub118\uacbc\ub354\uad70.",
+             L"\uc900\uce58\uac00 \ub0a8\uae34 \ucabd\uc9c0. \uc18c\ub2f4\uc740 \uc544\ubc84\uc9c0 \ub3cc\uc774\ub97c \ucc3e\uc73c\ub7ec \uc654\ub2e4. \uc900\uce58\ub294 \uc57d\uc744 \ud6d4\ucce4\ub2e4\ub294 \uc18c\ubb38 \ub54c\ubb38\uc5d0 \uc9d0 \ub098\ub974\ub294 \uc77c\uc744 \uc783\uc5c8\ub2e4.",
+             L"\uc900\uce58\uc758 \uc0ac\uc815\uc744 \ub4e3\uace0 \uacf5\uace0\ub97c \ubcf4\uc644\ud558\uae30\ub85c \ud55c\ub2e4",
+             L"\uc774\ub984 \ub355\ubd84\uc5d0 \uac00\uc871\uc740 \ub2e8\uc11c\ub97c \uc5bb\uc5c8\ub2e4. \uc900\uce58\ub294 \uc77c\uac10\uc744 \uc783\uc5c8\ub2e4. \ub204\uac00 \ubb34\uc2a8 \uc77c\uc744 \ud588\ub294\uc9c0 \ubc1d\ud600\uc9c4 \ubc94\uc704\ubd80\ud130 \uacf5\uace0\uc5d0 \ub367\ubd99\uc774\uc790."},
+            {-1,
+             L"\ub4e4\uc0d8 \uac8c\uc2dc\ud310",
+             L"\ub4e4\uc0d8 \uac8c\uc2dc\ud310\uc5d0 \ud655\uc778\ub41c \uc0ac\uc2e4 \ub367\ubd99\uc774\uae30",
+             L"\uacf5\uace0\uc5d0 \uc624\ub978 \uc774\ub984\uc740 \uc57d \uc218\ub808\uc5d0 \ud0d4\ub358 \uc0ac\ub78c\ub4e4\uc774\ub2e4. \ub204\uac00 \uc57d\uc744 \ube7c\ub3cc\ub838\ub294\uc9c0\ub294 \uadf8 \uba85\ub2e8\ub9cc\uc73c\ub85c \uc54c \uc218 \uc5c6\ub2e4.",
+             L"\uc18c\ub2f4\uc774 \ucc3e\uc544\uc628 \ub2e8\uc11c\ub294 \ub0a8\uae38 \uc218 \uc788\ub2e4. \ub300\uc2e0 \uc57d \uc218\ub808\uc5d0 \ud0d4\ub2e4\ub294 \uae30\ub85d\ub9cc\uc73c\ub85c \uc57d\uc774 \uc0ac\ub77c\uc9c4 \ucc45\uc784\uc744 \ubb3c\uc744 \uc218 \uc5c6\ub2e4\uace0 \uc368 \ub450\uc790.",
+             L"",
+             L"\uc218\uc0c9 \ub2e8\uc11c\ub294 \ub0a8\uae30\uace0 \ud655\uc778\ub41c \uc0ac\uc2e4\uc744 \ub367\ubd99\uc778\ub2e4",
+             L"\ub4e4\uc0d8 \uacf5\uace0\uc5d0 \uc815\uc815\ubb38\uc744 \ub367\ubd99\uc600\ub2e4. \uc18c\ub2f4\uc740 \uc218\uc0c9\uc744 \uacc4\uc18d\ud560 \uc218 \uc788\ub2e4. \uc900\uce58\uac00 \uc783\uc740 \uc77c\uac10\uc740 \uc544\uc9c1 \ub3cc\uc544\uc624\uc9c0 \uc54a\uc558\ub2e4."},
+            {1,
+             L"\uc18c\ub2f4",
+             L"\uc18c\ub2f4\uc744 \ub9cc\ub098 \uac00\uc871\uc774 \ucc3e\ub294 \ub2e8\uc11c \ub4e3\uae30",
+             L"\uae38\ub9cc \uc801\uc740 \uacf5\uace0\ub97c \uc77d\uace0 \uc18c\ub2f4\uc774 \ub4e4\uc0d8\uc5d0 \uc654\ub2e4. \ub204\uad6c\uc5d0\uac8c \uc544\ubc84\uc9c0 \uc18c\uc2dd\uc744 \ubb3c\uc5b4\uc57c \ud560\uc9c0 \ubab0\ub77c \uc7a5\ud130\ub97c \ub3cc\uace0 \uc788\ub2e4.",
+             L"\uc544\ubc84\uc9c0 \ub3cc\uc774\uac00 \uadf8\ub0a0 \uc57d \uc218\ub808\ub97c \ud0d4\ub2e4\uace0 \ub4e4\uc5c8\uc5b4\uc694. \uae38\uc740 \uc5ec\uae30\uae4c\uc9c0 \uc774\uc5b4\uc9c0\ub294\ub370 \ub204\uac00 \ud568\uaed8 \uc788\uc5c8\ub294\uc9c0 \ubaa8\ub974\uaca0\uc5b4\uc694. \uc800\ub97c \ub9cc\ub098\uae30 \uc5b4\ub835\ub2e4\uba74 \ucabd\uc9c0\ub77c\ub3c4 \ubc1b\uc744 \uc218 \uc788\uc744\uae4c\uc694?",
+             L"\uc18c\ub2f4\uc774 \ub0a8\uae34 \ucabd\uc9c0. \uc544\ubc84\uc9c0 \ub3cc\uc774\uc758 \uc18c\uc2dd\uc744 \uc54c\uace0 \uc788\ub294 \uc0ac\ub78c\uc5d0\uac8c \uc9c1\uc811 \ub2f5\uc744 \ub4e3\uace0 \uc2f6\ub2e4. \uacf5\uac1c \ub2f5\ubcc0\uc740 \ud544\uc694 \uc5c6\ub2e4.",
+             L"\ubaa9\uaca9\uc790\uc5d0\uac8c \ub530\ub85c \uc18c\uc2dd\uc744 \uc804\ud574\ub3c4 \ub418\ub294\uc9c0 \ubb3b\ub294\ub2e4",
+             L"\uc18c\ub2f4\uc740 \uc544\ubc84\uc9c0 \uc18c\uc2dd\ub9cc \ub4e3\uace0 \uc2f6\uc5b4 \ud55c\ub2e4. \uadf8\ub0a0 \uc218\ub808\uc5d0 \ud0d4\ub358 \uc900\uce58\uc5d0\uac8c \uc5b4\ub5a4 \ub9d0\uc744 \uc804\ud574\ub3c4 \ub420\uc9c0 \ubb3c\uc5b4\ubcf4\uc790."},
+            {0,
+             L"\uc900\uce58",
+             L"\uc900\uce58\uc5d0\uac8c \uc18c\ub2f4\uc5d0\uac8c \uc804\ud560 \ub9d0 \ubb3b\uae30",
+             L"\uacf5\uace0\uc5d0 \ubaa9\uaca9\uc790\uc758 \uc774\ub984\uc740 \uc5c6\ub2e4. \uc900\uce58\uac00 \ub3d9\uc758\ud55c \uc774\uc57c\uae30\ub9cc \uac00\uc871\uc5d0\uac8c \uc804\ud560 \uc218 \uc788\ub2e4.",
+             L"\ub3cc\uc774\ub294 \uc740\uc194\uc5d0\uc11c \uc218\ub808\ub97c \ub0b4\ub824 \ub098\ub8fb\ubc30\ub97c \ud0d4\uc5b4. \uadf8 \uc598\uae30\ub9cc \uc18c\ub2f4\uc774\uc5d0\uac8c \uc804\ud574 \uc918. \ub0b4\uac00 \uc218\ub808\uc5d0 \uc788\uc5c8\ub2e4\ub294 \ub9d0\uc740 \uac8c\uc2dc\ud310\uc5d0 \uc62c\ub9ac\uc9c0 \ub9d0\uace0.",
+             L"\uc900\uce58\uac00 \ub0a8\uae34 \ubd09\ud55c \ucabd\uc9c0. \ub3cc\uc774\ub294 \uc740\uc194\uc5d0\uc11c \ub098\ub8fb\ubc30\ub97c \ud0d4\ub2e4. \uc774 \uc18c\uc2dd\uc740 \uc18c\ub2f4\uc5d0\uac8c\ub9cc \uc804\ud574 \uc8fc\uba74 \uc88b\uaca0\ub2e4.",
+             L"\uc900\uce58\uac00 \ud5c8\ub77d\ud55c \uc18c\uc2dd\ub9cc \ub2f4\uc544 \uc18c\ub2f4\uc5d0\uac8c \uc804\ud55c\ub2e4",
+             L"\uc18c\ub2f4 \uc55e\uc73c\ub85c \ubd09\ud55c \ucabd\uc9c0\ub97c \ub0a8\uacbc\ub2e4. \uc18c\ub2f4\uc740 \uc740\uc194 \ub098\ub8e8\ub97c \ucc3e\uc544\ubcfc \uc218 \uc788\uace0, \uac8c\uc2dc\ud310\uc5d0\ub294 \ubaa9\uaca9\uc790\uc758 \uc774\ub984\uc774 \ub0a8\uc9c0 \uc54a\uc558\ub2e4."},
+        };
+
+        static_assert(std::size(TrailAftermath) == 2 * TrailAftermathStepCount);
+        constexpr int AftermathVillage = 4;
+        constexpr int FirstAftermathResidentSlot = 10;
+
+        const AftermathBeat& AftermathFor(TrailNotice notice, int step)
+        {
+            return TrailAftermath[(notice == TrailNotice::Names ? 0 : TrailAftermathStepCount) + step];
+        }
+
         std::string JsonWide(const std::wstring& text)
         {
             // Keep source/log encoding independent of the Windows code page.
@@ -414,7 +470,8 @@ namespace Harbor
     {
         Perf::Scope scope(Perf::Cpu::QuestUpdate);
         const int hideStep = level.stats.hides < HideOrder ? GatherHides : DeliverHides;
-        const int trailStep = FirstTrailStep + int(trailClues) + (trailNotice != TrailNotice::None ? 1 : 0);
+        const int trailStep = FirstTrailStep + int(trailClues) + (trailNotice != TrailNotice::None ? 1 : 0) +
+                              trailAftermathStep;
         const int next = hideJob == HideJob::Offered               ? TakeHideJob
                          : hideJob == HideJob::Accepted            ? hideStep
                          : !briefed                                ? MeetMira
@@ -438,6 +495,15 @@ namespace Harbor
     {
         if (questStep >= FirstTrailStep)
         {
+            if (trailNotice != TrailNotice::None && trailAftermathStep < TrailAftermathStepCount)
+            {
+                const auto& beat = AftermathFor(trailNotice, trailAftermathStep);
+                if (beat.resident >= 0 && TrailAftermathTarget() == sites[TrailStops[TrailClueCount].site])
+                {
+                    return L"\ub4e4\uc0d8 \uac8c\uc2dc\ud310\uc5d0\uc11c \ub0a8\uaca8 \ub454 \ucabd\uc9c0 \ud655\uc778\ud558\uae30";
+                }
+                return beat.action;
+            }
             return trailNotice == TrailNotice::None
                        ? TrailStops[trailClues].objective
                        : L"\uc218\ub808\uac00 \uc9c0\ub098\uac04 \uae38 \uc644\ub8cc. \uc0ac\ub0e5\u00b7\uac70\ub798\ub97c \ud558\uba70 \uc790\uc720\ub86d\uac8c \ud0d0\ud5d8\ud558\uc790.";
@@ -521,7 +587,8 @@ namespace Harbor
     {
         if (questStep >= FirstTrailStep)
         {
-            return trailNotice == TrailNotice::None ? sites[TrailStops[trailClues].site] : InvalidActorId;
+            return trailNotice == TrailNotice::None ? sites[TrailStops[trailClues].site]
+                                                    : TrailAftermathTarget();
         }
         if (questStep == TakeHideJob || questStep == DeliverHides)
         {
@@ -575,8 +642,25 @@ namespace Harbor
         {
             if (trailNotice != TrailNotice::None)
             {
+                if (const Actor* target = level.Scene().Find(guide.target))
+                {
+                    const auto& beat = AftermathFor(trailNotice, trailAftermathStep);
+                    const auto* person = dynamic_cast<const Npc*>(target);
+                    const Position hero = level.Player().WorldPosition();
+                    const Position position = target->WorldPosition();
+                    guide.action = Objective();
+                    guide.destination = person ? person->name : TrailStops[TrailClueCount].speaker;
+                    guide.reason =
+                        beat.resident >= 0 && !person
+                            ? L"\uc9c0\uae08\uc740 \uc9c1\uc811 \uc774\uc57c\uae30\ub97c \ub4e3\uae30 \uc5b4\ub835\ub2e4. \ub4e4\uc0d8 \uac8c\uc2dc\ud310\uc5d0 \ub0a8\uaca8 \ub454 \ucabd\uc9c0\ub97c \uc77d\uc5b4 \ubcf4\uc790."
+                            : beat.reason;
+                    guide.interactionKey = person ? 'E' : 'F';
+                    guide.ready = person ? Distance(hero, position) < 1.5f && level.ClearLine(hero, position)
+                                         : CanInspect(guide.target);
+                    return guide;
+                }
                 guide.destination = L"\uc790\uc720 \ud0d0\ud5d8";
-                guide.reason = TrailResult();
+                guide.reason = AftermathFor(trailNotice, TrailAftermathStepCount - 1).result;
                 guide.action =
                     L"\uc218\ub808\uac00 \uc9c0\ub098\uac04 \uae38 \uc644\ub8cc \u00b7 J \uc758\ub8b0 \uacb0\uacfc";
                 return guide;
@@ -787,6 +871,8 @@ namespace Harbor
         ledgerAccountsHeard.reset();
         trailClues = 0;
         trailNotice = TrailNotice::None;
+        trailAftermathStep = 0;
+        aftermathResidents.fill(InvalidActorId);
         questStep = TakeHideJob;
         consequence.clear();
         random.seed(level.seed ^ 0x48415242u);
@@ -975,6 +1061,14 @@ namespace Harbor
                            ? source.name
                            : std::wstring(WorldLayout::VillageName(village)) + L" " + source.name + L" " +
                                  std::to_wstring(slot + 1);
+            const int aftermathResident = slot - FirstAftermathResidentSlot;
+            if (village == AftermathVillage && aftermathResident >= 0 &&
+                aftermathResident < int(aftermathResidents.size()))
+            {
+                aftermathResidents[aftermathResident] = npc.Id();
+                npc.name = aftermathResident == 0 ? AftermathFor(TrailNotice::Names, 0).speaker
+                                                  : AftermathFor(TrailNotice::Route, 0).speaker;
+            }
             npc.line = source.line;
             if (i >= WorldLayout::NpcAppearanceCount)
             {
@@ -2319,6 +2413,10 @@ namespace Harbor
         {
             ApplyTrailChoice(dialogue.source, selected.effect);
         }
+        else if (selected.effect == DialogueEffect::ContinueTrailAftermath)
+        {
+            ApplyTrailAftermathChoice(dialogue.source);
+        }
         if (selected.next < 0 || size_t(selected.next) >= dialogue.pages.size())
         {
             EndDialogue();
@@ -2404,6 +2502,21 @@ namespace Harbor
         {
             dialogue.pages.push_back({speaker, text, {}});
         };
+        if (trailAftermathStep == TrailAftermathStepCount && CanHearFrom(npc))
+        {
+            if (trailNotice == TrailNotice::Route && npc->Id() == aftermathResidents[1])
+            {
+                add(name,
+                    L"\ucabd\uc9c0 \ubc1b\uc558\uc5b4\uc694. \uc544\ubc84\uc9c0\uac00 \ubc30\ub97c \ud0d4\ub2e4\uba74 \uc740\uc194 \ub098\ub8e8\uc5d0 \uc544\ub294 \uc0ac\ub78c\uc774 \uc788\uc744 \uac70\uc608\uc694. \uac70\uae30\ubd80\ud130 \uac00 \ubcf4\ub824\uace0\uc694.");
+                return;
+            }
+            if (trailNotice == TrailNotice::Names && npc->Id() == aftermathResidents[0])
+            {
+                add(name,
+                    L"\uac8c\uc2dc\ud310\uc5d0 \ub367\ubd99\uc778 \ub9d0 \ubd24\uc5b4. \uc544\uc9c1 \uc9d0\uc740 \ubabb \ub098\ub974\uc9c0\ub9cc \ub530\uc9c0\ub7ec \uc624\ub294 \uc0ac\ub78c\uc740 \uc880 \uc904\uc5c8\uc5b4.");
+                return;
+            }
+        }
         const auto option = [&](size_t page, const std::wstring& text, int next, DialogueEffect effect)
         {
             dialogue.pages[page].choices.push_back({text, next, effect});
@@ -2621,6 +2734,13 @@ namespace Harbor
                     ? L"\uc5f4\ub450 \ud574 \uc804 \uc57d \uc218\ub808\uc5d0 \ud0c4 \uc0ac\ub78c\uc744 \ucc3e\uc2b5\ub2c8\ub2e4. \uc625\ubd84, \ub3cc\uc774, \uc900\uce58. \uc194\ubc14\ub78c\uc5d0\uc11c \uae34\uae38\uacfc \uc740\uc194\uc744 \uac70\uccd0 \ub4e4\uc0d8\uc5d0 \ub2ff\uc558\uc2b5\ub2c8\ub2e4. \uc544\ub294 \uac83\uc774 \uc788\ub2e4\uba74 \ub4e4\uc0d8 \uac8c\uc2dc\ud310\uc5d0 \uae00\uc744 \ub0a8\uaca8 \uc8fc\uc2ed\uc2dc\uc624."
                     : L"\uc5f4\ub450 \ud574 \uc804 \uc57d \uc218\ub808\uac00 \uc194\ubc14\ub78c\uc5d0\uc11c \uae34\uae38\uacfc \uc740\uc194\uc744 \uac70\uccd0 \ub4e4\uc0d8\uc5d0 \ub2ff\uc558\uc2b5\ub2c8\ub2e4. \uadf8\ub0a0 \ubc24 \uae38\uc744 \uc9c0\ub098\uac70\ub098 \uc218\ub808\ub97c \ubcf8 \ubd84\uc740 \ub4e4\uc0d8 \uac8c\uc2dc\ud310\uc5d0 \uae00\uc744 \ub0a8\uaca8 \uc8fc\uc2ed\uc2dc\uc624.";
             dialogue.pages.push_back({TrailStops[TrailClueCount].speaker, notice, {}});
+            if (trailNotice == TrailNotice::Names && trailAftermathStep == TrailAftermathStepCount)
+            {
+                dialogue.pages.push_back(
+                    {TrailStops[TrailClueCount].speaker,
+                     L"\ub367\ubd99\uc784. \uc704 \uc774\ub984\uc740 \uadf8\ub0a0 \uc57d \uc218\ub808\uc5d0 \ud0c4 \uc0ac\ub78c\ub4e4\uc758 \uc774\ub984\uc785\ub2c8\ub2e4. \uc57d\uc774 \uc0ac\ub77c\uc9c4 \uc77c\uc744 \ub204\uac00 \uc800\uc9c8\ub800\ub294\uc9c0\ub294 \ud655\uc778\ub41c \ubc14 \uc5c6\uc2b5\ub2c8\ub2e4. \ubcf4\uac70\ub098 \ub4e4\uc740 \uc77c\uc774 \uc788\ub2e4\uba74 \ub4e4\uc0d8 \uac8c\uc2dc\ud310\uc5d0 \ub0a8\uaca8 \uc8fc\uc2ed\uc2dc\uc624.",
+                     {}});
+            }
             return;
         }
 
@@ -2694,9 +2814,56 @@ namespace Harbor
         UpdateQuest();
     }
 
+    ActorId World::TrailAftermathTarget() const
+    {
+        if (trailNotice == TrailNotice::None || trailAftermathStep >= TrailAftermathStepCount)
+        {
+            return InvalidActorId;
+        }
+
+        const auto& beat = AftermathFor(trailNotice, trailAftermathStep);
+        if (beat.resident >= 0)
+        {
+            const auto* person =
+                dynamic_cast<const Npc*>(level.Scene().Find(aftermathResidents[beat.resident]));
+            if (CanHearFrom(person) && person->IsVisible())
+            {
+                return person->Id();
+            }
+        }
+        return sites[TrailStops[TrailClueCount].site];
+    }
+
+    void World::BeginTrailAftermathDialogue(ActorId source)
+    {
+        const auto& beat = AftermathFor(trailNotice, trailAftermathStep);
+        const bool readNote = beat.resident >= 0 && source == sites[TrailStops[TrailClueCount].site];
+        EndDialogue();
+        dialogue.source = source;
+        dialogue.pages.push_back(
+            {readNote ? TrailStops[TrailClueCount].speaker : beat.speaker,
+             readNote ? beat.note : beat.text,
+             {{beat.choice, -1, DialogueEffect::ContinueTrailAftermath},
+              {L"\ub098\uc911\uc5d0 \ub2e4\uc2dc \uc628\ub2e4", -1, DialogueEffect::None}}});
+    }
+
+    void World::ApplyTrailAftermathChoice(ActorId source)
+    {
+        if (source == InvalidActorId || source != TrailAftermathTarget())
+        {
+            return;
+        }
+
+        const auto& beat = AftermathFor(trailNotice, trailAftermathStep);
+        ++trailAftermathStep;
+        ReactToPlayer(beat.result);
+        UpdateQuest();
+    }
+
     Npc* World::NearbyQuestSpeaker()
     {
-        if (questStep != MeetMira && questStep != ReportSluice && questStep != HearLedgerAccounts)
+        if (questStep != MeetMira && questStep != ReportSluice && questStep != HearLedgerAccounts &&
+            TrailAftermathTarget() == InvalidActorId)
         {
             return nullptr;
         }
@@ -2739,6 +2906,11 @@ namespace Harbor
             level.message =
                 L"\ub0a8\uaca8\uc9c4 \uc8fc\uba38\ub2c8\ub97c \ucc59\uacbc\ub2e4. \uc774 \uad11\uacbd\uc744 \ubcf8 \uc0ac\ub78c\uc740 \uae30\uc5b5\ud560 \uac83\uc774\ub2e4.";
         }
+        else if (target == TrailAftermathTarget())
+        {
+            BeginTrailAftermathDialogue(target);
+            return;
+        }
         else
         {
             BeginDialogue(npc);
@@ -2758,6 +2930,11 @@ namespace Harbor
         {
             Event(
                 L"F\ub294 \uc870\uc0ac\ud560 \ub300\uc0c1 \uac00\uae4c\uc774\uc5d0\uc11c \ub204\ub974\uc790.");
+            return;
+        }
+        if (target == TrailAftermathTarget())
+        {
+            BeginTrailAftermathDialogue(target);
             return;
         }
         if (target == sites[2])

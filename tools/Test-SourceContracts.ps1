@@ -51,11 +51,18 @@ if ($duplicateMethods) { throw 'Duplicate World method definition.' }
 $saveSource = Get-Content -Raw (Join-Path $sourceCheckRoot 'GameSave.cpp')
 $load = $saveSource.Substring($saveSource.IndexOf('GameSave::Result GameSave::Load('))
 $restoreAt = $load.IndexOf('Restore(state, level, world)')
-foreach ($guard in @('version != SaveVersion', 'PayloadChecksum(payload) != checksum', '!decoded', '!state.Valid()'))
+foreach ($guard in @('version != 1 && version != SaveVersion', 'PayloadChecksum(payload) != checksum',
+                    'version == 1 || bool(in >> state.trailAftermathStep)', '!decoded', '!aftermathDecoded',
+                    '!state.Valid()'))
 {
     if ($load.IndexOf($guard) -lt 0 -or $load.IndexOf($guard) -ge $restoreAt)
     { throw "Save slot validation must finish before replacing the current game: $guard" }
 }
+if (-not $saveSource.Contains('int trailAftermathStep = 0') -or
+    -not $saveSource.Contains('s.trailAftermathStep,') -or
+    -not $saveSource.Contains('out << state.trailAftermathStep') -or
+    -not $saveSource.Contains('(trailAftermathStep && !trailNotice)'))
+{ throw 'The save must persist aftermath progress and accept legacy saves without inventing progress.' }
 $replaceAt = $saveSource.IndexOf('MoveFileExW(temporary.c_str(), path.c_str()')
 if ($replaceAt -lt 0 -or $saveSource.IndexOf('FlushFileBuffers(file)') -lt 0 -or
     $saveSource.IndexOf('FlushFileBuffers(file)') -ge $replaceAt)

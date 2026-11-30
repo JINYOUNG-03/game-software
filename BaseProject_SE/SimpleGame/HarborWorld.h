@@ -61,6 +61,8 @@ namespace Harbor
         Route
     };
 
+    constexpr int TrailAftermathStepCount = 2;
+
     struct Npc : public Actor
     {
         int appearance = 0;
@@ -161,7 +163,8 @@ namespace Harbor
         ShareKnowledge,
         RecordTrailClue,
         PostTrailNames,
-        PostTrailRoute
+        PostTrailRoute,
+        ContinueTrailAftermath
     };
 
     struct DialogueChoice
@@ -319,6 +322,8 @@ namespace Harbor
         std::bitset<4> ledgerAccountsHeard;
         size_t trailClues = 0;
         TrailNotice trailNotice = TrailNotice::None;
+        int trailAftermathStep = 0;
+        std::array<ActorId, 2> aftermathResidents{};
         int questStep = TakeHideJob;
         std::wstring consequence;
         DialogueState dialogue;
@@ -366,6 +371,9 @@ namespace Harbor
         void CompleteFirstQuest();
         void BeginTrailDialogue(const Landmark& board);
         void ApplyTrailChoice(ActorId board, DialogueEffect effect);
+        ActorId TrailAftermathTarget() const;
+        void BeginTrailAftermathDialogue(ActorId source);
+        void ApplyTrailAftermathChoice(ActorId source);
         const wchar_t* TrailResult() const;
     };
 } // namespace Harbor

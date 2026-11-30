@@ -16,7 +16,7 @@ namespace
 {
     using Result = GameSave::Result;
     using Position = Level::Position;
-    constexpr int SaveVersion = 1;
+    constexpr int SaveVersion = 2;
     constexpr DWORD MaxSaveBytes = 512 * 1024;
     constexpr int NpcCount = WorldLayout::VillageCount * WorldLayout::NpcsPerVillage;
     constexpr int MaxDrops = 256;
@@ -225,6 +225,7 @@ struct GameSave::State
     int hideJob = 0, recordChoice = 0, trailNotice = 0, flood = 0;
     unsigned long accounts = 0;
     size_t trailClues = 0;
+    int trailAftermathStep = 0;
 
     template <class T> static auto StoryValues(T& s)
     {
@@ -244,6 +245,7 @@ struct GameSave::State
                         s.dealSettled,
                         s.flood,
                         s.trailClues,
+                        s.trailAftermathStep,
                         s.trust,
                         s.consequence);
     }
@@ -374,7 +376,8 @@ struct GameSave::State
             stats.experience >= stats.RequiredExperience() || !InRange(stats.health, 1, stats.MaxHealth()) ||
             !InRange(minutes, 360, 100000000) || !InRange(drainReportedAt, 360, minutes) ||
             !InRange(hideJob, 0, 2) || !InRange(recordChoice, 0, 3) || !InRange(trailNotice, 0, 2) ||
-            !InRange(flood, 0, 100) || accounts > 15 || trailClues > 3 || consequence.size() > 2048)
+            !InRange(trailAftermathStep, 0, Harbor::TrailAftermathStepCount) || !InRange(flood, 0, 100) ||
+            accounts > 15 || trailClues > 3 || consequence.size() > 2048)
         {
             return false;
         }
@@ -386,7 +389,7 @@ struct GameSave::State
             (barrierBlocks && !controlled) || (repaired && !briefed) ||
             (dealSettled && recordChoice != int(Harbor::RecordChoice::Sold)) ||
             (returned && (!gateOpen || !recordChoice)) || (trailClues && !returned) ||
-            (trailNotice && trailClues != 3))
+            (trailNotice && trailClues != 3) || (trailAftermathStep && !trailNotice))
         {
             return false;
         }
@@ -627,7 +630,7 @@ GameSave::Result GameSave::Save(const Level::FirstLevel& level, const Harbor::Wo
             out << L'\n';
             return bool(out);
         });
-    if (!encoded)
+    if (!encoded || !(out << state.trailAftermathStep << L'\n'))
     {
         return Result::IoError;
     }
@@ -663,7 +666,7 @@ GameSave::Result GameSave::Load(Level::FirstLevel& level, Harbor::World& world)
     int version = 0;
     std::uint64_t checksum = 0;
     if (!(header >> magic >> version >> checksum) || !(header >> std::ws).eof() || magic != L"HAEDONG_SAVE" ||
-        version != SaveVersion)
+        (version != 1 && version != SaveVersion))
     {
         return Result::Invalid;
     }
@@ -681,7 +684,8 @@ GameSave::Result GameSave::Load(Level::FirstLevel& level, Harbor::World& world)
             ((in >> values), ...);
             return bool(in);
         });
-    if (!decoded || !(in >> std::ws).eof() || !state.Valid())
+    const bool aftermathDecoded = version == 1 || bool(in >> state.trailAftermathStep);
+    if (!decoded || !aftermathDecoded || !(in >> std::ws).eof() || !state.Valid())
     {
         return Result::Invalid;
     }
