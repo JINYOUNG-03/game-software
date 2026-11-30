@@ -164,6 +164,7 @@ namespace Harbor
         };
 
         constexpr size_t TrailClueCount = std::size(TrailStops) - 1;
+        constexpr wchar_t ChapterTitle[] = L"\ubb3c\uae38 \uc544\ub798\uc758 \uc774\ub984\ub4e4";
 
         struct AftermathBeat
         {
@@ -662,7 +663,7 @@ namespace Harbor
                 guide.destination = L"\uc790\uc720 \ud0d0\ud5d8";
                 guide.reason = AftermathFor(trailNotice, TrailAftermathStepCount - 1).result;
                 guide.action =
-                    L"\uc218\ub808\uac00 \uc9c0\ub098\uac04 \uae38 \uc644\ub8cc \u00b7 J \uc758\ub8b0 \uacb0\uacfc";
+                    L"1\uc7a5 \uc644\ub8cc \u00b7 J\uc5d0\uc11c \uc120\ud0dd \uacb0\uacfc \uc77d\uae30";
                 return guide;
             }
 
@@ -2425,6 +2426,7 @@ namespace Harbor
         else if (selected.effect == DialogueEffect::ContinueTrailAftermath)
         {
             ApplyTrailAftermathChoice(dialogue.source);
+            return;
         }
         if (selected.next < 0 || size_t(selected.next) >= dialogue.pages.size())
         {
@@ -2858,6 +2860,7 @@ namespace Harbor
 
     void World::ApplyTrailAftermathChoice(ActorId source)
     {
+        EndDialogue();
         if (source == InvalidActorId || source != TrailAftermathTarget())
         {
             return;
@@ -2867,6 +2870,24 @@ namespace Harbor
         ++trailAftermathStep;
         ReactToPlayer(beat.result);
         UpdateQuest();
+
+        if (trailAftermathStep == TrailAftermathStepCount)
+        {
+            dialogue.chapterSummary = true;
+            dialogue.pages.push_back({ChapterTitle, ChapterSummary(), {}});
+        }
+    }
+
+    std::wstring World::ChapterSummary() const
+    {
+        const wchar_t* ledgerResult =
+            recordChoice == RecordChoice::Public
+                ? L"\uc7a5\ubd80\ub97c \uacf5\uac1c\ud588\ub2e4. \uac00\uc871\ub4e4\uc774 \uc99d\uc5b8\ud560 \uae38\uc774 \uc5f4\ub838\uace0, \uc228\uc5b4 \uc0b4\ub358 \uc0ac\ub78c\ub4e4\uc758 \uc774\ub984\ub3c4 \ud37c\uc84c\ub2e4."
+            : recordChoice == RecordChoice::Authority
+                ? L"\uc7a5\ubd80\ub97c \uad00\uccad\uc5d0 \ub9e1\uacbc\ub2e4. \uae30\ub85d\uc744 \uc5b8\uc81c, \uc5b4\ub514\uae4c\uc9c0 \uc54c\ub9b4\uc9c0\ub294 \uad00\uccad\uc774 \uc815\ud558\uac8c \ub410\ub2e4."
+                : L"\uc7a5\ubd80\ub97c \ud314\uc558\ub2e4. \uc6d0\ubcf8\uc740 \ubd80\ub450 \uc0c1\ud68c\uc758 \uc190\uc73c\ub85c \ub118\uc5b4\uac14\uace0, \uc7a5\ud130\uc5d4 \uacf5\uac1c\ub418\uc9c0 \uc54a\uc558\ub2e4.";
+        return std::wstring(ledgerResult) + L"\n\n" +
+               AftermathFor(trailNotice, TrailAftermathStepCount - 1).result;
     }
 
     Npc* World::NearbyQuestSpeaker()
@@ -3207,15 +3228,26 @@ namespace Harbor
             lines = {returned ? L"\uc758\ub8b0: \uc218\ub808\uac00 \uc9c0\ub098\uac04 \uae38"
                               : L"\uc758\ub8b0: \ubb3c\uae38 \uc544\ub798\uc758 \uc774\ub984\ub4e4",
                      Objective(),
-                     ObjectiveHint(),
-                     L"\ub0b4 \uc120\ud0dd\uc758 \uacb0\uacfc: " + Consequence(),
-                     Status()};
+                     ObjectiveHint()};
+            if (trailAftermathStep == TrailAftermathStepCount)
+            {
+                lines.push_back(L"1\uc7a5 \uc644\ub8cc \u00b7 " + std::wstring(ChapterTitle));
+                lines.push_back(ChapterSummary());
+            }
+            else
+            {
+                lines.push_back(L"\ub0b4 \uc120\ud0dd\uc758 \uacb0\uacfc: " + Consequence());
+            }
+            lines.push_back(Status());
         }
         if (returned)
         {
             lines.push_back(L"\uc218\uc9d1\ud55c \ub2e8\uc11c " + std::to_wstring(trailClues) + L"/" +
                             std::to_wstring(TrailClueCount));
-            lines.push_back(Guide().reason);
+            if (trailAftermathStep < TrailAftermathStepCount)
+            {
+                lines.push_back(Guide().reason);
+            }
             for (size_t i = 0; i < trailClues; ++i)
             {
                 lines.push_back(std::wstring(TrailStops[i].speaker) + L" \u00b7 " + TrailStops[i].text);

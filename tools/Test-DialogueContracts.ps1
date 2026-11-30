@@ -165,6 +165,19 @@ foreach ($contract in @('UiPart::Dialogue', 'void DrawStoryIntro()', 'introPage 
 $journal = [regex]::Match($world, '(?s)World::Journal\(\) const.*?(?=void World::Log\()').Value
 $dialogueDraw = [regex]::Match($game, '(?s)void DrawDialogue\(\).*?(?=void DrawGuideHelp\()').Value
 $dialogueClick = [regex]::Match($game, '(?s)void ReadDialogueClick\(\).*?(?=void Update\(float dt\))').Value
+$chapter = [regex]::Match($world, '(?s)World::ChapterSummary\(\) const.*?(?=Npc\* World::NearbyQuestSpeaker\()').Value
+if ($choose -notmatch 'ApplyTrailAftermathChoice\(dialogue.source\);\s*return;' -or
+    $aftermathCommit -notmatch '\+\+trailAftermathStep;\s*ReactToPlayer\(beat.result\);\s*UpdateQuest\(\);\s*if \(trailAftermathStep == TrailAftermathStepCount\)\s*\{\s*dialogue.chapterSummary = true;' -or
+    -not $aftermathCommit.Contains('dialogue.pages.push_back({ChapterTitle, ChapterSummary(), {}})') -or
+    $aftermathCommit -match '(?:AwardExperience|GainExperience)\(' -or
+    -not $chapter.Contains('recordChoice == RecordChoice::Public') -or
+    -not $chapter.Contains('recordChoice == RecordChoice::Authority') -or
+    -not $chapter.Contains('AftermathFor(trailNotice, TrailAftermathStepCount - 1).result') -or
+    $journal -notmatch 'if \(trailAftermathStep == TrailAftermathStepCount\)\s*\{[^}]*lines.push_back\(ChapterSummary\(\)\);')
+{ throw 'Only the final confirmed action may open the chapter summary, and the journal must use the same saved choices.' }
+if ($dialogueDraw -notmatch 'if \(dialogue.chapterSummary\)\s*\{\s*DrawChapterSummary\(page\);\s*return;' -or
+    $dialogueClick -notmatch 'if \(dialogue.chapterSummary\)\s*\{\s*dialogueNextPressed = x >= ChapterContinueLeft &&\s*x < ChapterContinueLeft \+ ChapterContinueWidth &&\s*y >= ChapterContinueTop &&\s*y < ChapterContinueTop \+ ChapterContinueHeight;\s*return;')
+{ throw 'The centered summary must use the chapter button and the existing modal dialogue close path.' }
 if (-not $dialogueDraw.Contains('dialogue.DisplayedPage()') -or
     -not $dialogueClick.Contains('dialogue.DisplayedPage()') -or
     -not $dialogueDraw.Contains('if (reviewing || page.choices.empty())') -or
@@ -209,5 +222,6 @@ foreach ($source in @($game, $world))
     journal_scroll_and_recorded_evidence = $true
     dialogue_clickable_choices = $true
     review_visited_dialogue_pages = $true
+    final_chapter_summary_and_journal = $true
     game_build_performed = $false; game_execution_performed = $false
 } | ConvertTo-Json

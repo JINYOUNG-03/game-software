@@ -50,6 +50,10 @@ namespace
     constexpr float DialoguePreviousTop = 541;
     constexpr float DialoguePreviousWidth = 182;
     constexpr float DialoguePreviousHeight = 25;
+    constexpr float ChapterContinueLeft = 304;
+    constexpr float ChapterContinueTop = 514;
+    constexpr float ChapterContinueWidth = 264;
+    constexpr float ChapterContinueHeight = 38;
     constexpr int JournalVisibleRows = 17;
     constexpr float JournalTextWidth = 938;
     constexpr float DodgeInputWindow = .12f;
@@ -1422,6 +1426,34 @@ namespace
         return DialogueRowTop + float(index) * TextLineHeight;
     }
 
+    void DrawChapterSummary(const Harbor::DialoguePage& page)
+    {
+        renderer->SetMaterial(0);
+        renderer->DrawSolidRect(640, 400, 1280, 800, .015f, .025f, .025f, .62f);
+        renderer->DrawSolidRect(640, 400, HelpPanelWidth + 4, HelpPanelHeight + 4, .47f, .38f, .24f, 1);
+        renderer->DrawSolidRect(640, 400, HelpPanelWidth, HelpPanelHeight, .055f, .085f, .075f, 1);
+        renderer->DrawSolidRect(640, 310, 672, 1, .39f, .34f, .24f, 1);
+        DrawText(304, 260, L"1\uc7a5 \uc644\ub8cc", 1, .83f, .45f);
+        DrawText(304, 288, page.speaker.c_str());
+        DrawWrapped(304, 343, page.text, 672, 7);
+
+        renderer->DrawSolidRect(ChapterContinueLeft + ChapterContinueWidth * .5f,
+                                ChapterContinueTop + ChapterContinueHeight * .5f,
+                                ChapterContinueWidth,
+                                ChapterContinueHeight,
+                                .13f,
+                                .23f,
+                                .22f,
+                                1);
+        DrawText(ChapterContinueLeft + 12,
+                 ChapterContinueTop + 24,
+                 L"\uc790\uc720 \ud0d0\ud5d8 \uc774\uc5b4\uac00\uae30 [ENTER / E]",
+                 .93f,
+                 .91f,
+                 .75f);
+        DrawText(586, ChapterContinueTop + 24, L"ESC \ub2eb\uae30", .76f, .8f, .75f);
+    }
+
     void DrawDialogue()
     {
         const auto& dialogue = harbor.Conversation();
@@ -1430,6 +1462,11 @@ namespace
             return;
         }
         const auto& page = dialogue.DisplayedPage();
+        if (dialogue.chapterSummary)
+        {
+            DrawChapterSummary(page);
+            return;
+        }
         const bool reviewing = dialogue.reviewDepth > 0;
         renderer->SetMaterial(0);
         renderer->DrawSolidRect(430, 624, 820, 176, .035f, .055f, .06f, .98f);
@@ -2801,6 +2838,13 @@ namespace
         const auto& page = dialogue.DisplayedPage();
         const Vec3 origin = firstLevel.Scene().Get(dialoguePanelId).WorldPosition();
         const float x = dialogueClickX - origin.x, y = dialogueClickY - origin.y;
+        if (dialogue.chapterSummary)
+        {
+            dialogueNextPressed = x >= ChapterContinueLeft &&
+                                  x < ChapterContinueLeft + ChapterContinueWidth && y >= ChapterContinueTop &&
+                                  y < ChapterContinueTop + ChapterContinueHeight;
+            return;
+        }
         if (dialogue.HasPreviousPage() && x >= DialoguePreviousLeft &&
             x < DialoguePreviousLeft + DialoguePreviousWidth && y >= DialoguePreviousTop &&
             y < DialoguePreviousTop + DialoguePreviousHeight)

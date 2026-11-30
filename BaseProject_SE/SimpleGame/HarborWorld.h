@@ -188,6 +188,7 @@ namespace Harbor
         size_t page = 0;
         std::vector<size_t> visitedPages;
         size_t reviewDepth = 0;
+        bool chapterSummary = false;
 
         bool Active() const
         {
@@ -375,5 +376,6 @@ namespace Harbor
         void BeginTrailAftermathDialogue(ActorId source);
         void ApplyTrailAftermathChoice(ActorId source);
         const wchar_t* TrailResult() const;
+        std::wstring ChapterSummary() const;
     };
 } // namespace Harbor
