@@ -1207,7 +1207,16 @@ namespace
                      .72f);
             if (personal)
             {
+                const auto& goods = Harbor::VillageMarketGoods[waypointVillage];
                 DrawText(795, 501, WorldLayout::VillageName(waypointVillage), .89f, .69f, 1);
+                DrawText(795, 525, goods.description, .82f, .85f, .75f);
+                const std::wstring prices = L"\ud68c\ubcf5\uc57d " + std::to_wstring(goods.potionPrice) +
+                                            L"\ub0e5 / \uac00\uc8fd \ub9e4\uc785 " +
+                                            std::to_wstring(goods.hidePrice) + L"\ub0e5";
+                DrawText(795, 549, prices.c_str(), .82f, .85f, .75f);
+                const std::wstring meal =
+                    std::wstring(goods.meal) + L" " + std::to_wstring(goods.mealPrice) + L"\ub0e5";
+                DrawText(795, 573, meal.c_str(), .82f, .85f, .75f);
                 renderer->DrawSolidRect(ClearWaypointX,
                                         ClearWaypointY,
                                         ClearWaypointWidth,
@@ -2053,12 +2062,14 @@ namespace
         DrawText(740,
                  190,
                  (L"\uc0c1\ub300\uc758 \ub3c8 " + std::to_wstring(npc ? npc->coins : 0) + L"\ub0e5").c_str());
-        DrawText(200,
-                 232,
-                 L"\uac70\ub798\ud560 \ubb3c\uac74\uc744 \uace8\ub77c \uc8fc\uc138\uc694.",
-                 .82f,
-                 .85f,
-                 .75f);
+        const int market = WorldLayout::MarketAt(PlayerPosition());
+        if (market >= 0)
+        {
+            const auto& goods = Harbor::VillageMarketGoods[market];
+            const std::wstring marketSummary =
+                std::wstring(WorldLayout::VillageName(market)) + L" \u00b7 " + goods.description;
+            DrawWrapped(200, 232, marketSummary, Shop::RowWidth, 1);
+        }
         for (size_t i = 0; i < offers.size(); ++i)
         {
             const auto& offer = offers[i];

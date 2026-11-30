@@ -155,7 +155,8 @@ if (-not $playerTrade.Contains('WorldLayout::ShareMarket(hero, partner)') -or
 { throw 'Player, NPC hide trade and NPC food purchases must share the five-market policy.' }
 foreach ($token in @('npc.health > 0', 'npc.affinity >= -20', 'npc.threatTime <= 0',
                      'npc.variant == 2 || npc.variant == 3', 'recordChoice == RecordChoice::Undecided',
-                     'TransferLimit(npc->coins, stats.hides, 6', 'TransferLimit(stats.coins, npc->food, 8'))
+                     'TransferLimit(npc->coins, stats.hides, goods.hidePrice',
+                     'TransferLimit(stats.coins, npc->food, goods.potionPrice'))
 {
     if (-not $playerTrade.Contains($token)) { throw "Trade safeguard/story condition missing: $token" }
 }

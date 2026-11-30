@@ -1718,16 +1718,23 @@ namespace Harbor
     void World::Exchange(Npc& seller, Npc& buyer)
     {
         Perf::Scope scope(Perf::Cpu::NpcTrade);
-        if (!IsMerchant(buyer) || buyer.health <= 0 || seller.hides <= 0 || buyer.coins < 6 ||
+        if (!IsMerchant(buyer) || buyer.health <= 0 || seller.hides <= 0 ||
             !WorldLayout::ShareMarket(seller.WorldPosition(), buyer.WorldPosition()))
         {
             return;
         }
-        int count = (std::min)(seller.hides, buyer.coins / 6);
+        const int market = WorldLayout::MarketAt(buyer.WorldPosition());
+        const int price = VillageMarketGoods[market].hidePrice;
+        const int count = TransferLimit(buyer.coins, seller.hides, price, buyer.hides, seller.coins);
+        if (count == 0)
+        {
+            return;
+        }
+        const int total = count * price;
         seller.hides -= count;
         buyer.hides += count;
-        seller.coins += count * 6;
-        buyer.coins -= count * 6;
+        seller.coins += total;
+        buyer.coins -= total;
         Perf::Count(Perf::Counter::NpcTrades);
     }
 

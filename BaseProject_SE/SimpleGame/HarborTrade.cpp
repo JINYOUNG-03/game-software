@@ -3,6 +3,7 @@
 #include "Profiler.h"
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace Harbor
 {
@@ -94,17 +95,27 @@ namespace Harbor
         {
             return {};
         }
+
+        const int market = WorldLayout::MarketAt(npc->WorldPosition());
+        const auto& goods = VillageMarketGoods[market];
         std::vector<TradeOffer> offers;
         auto add = [&](TradeAction action,
                        const wchar_t* name,
-                       const wchar_t* description,
+                       std::wstring description,
                        int price,
                        int stock,
                        int maximum,
-                       const wchar_t* unavailable)
+                       const wchar_t* unavailable,
+                       int healing = 0)
         {
-            offers.push_back(
-                {action, name, description, maximum > 0 ? L"" : unavailable, price, stock, maximum});
+            offers.push_back({action,
+                              name,
+                              std::move(description),
+                              maximum > 0 ? L"" : unavailable,
+                              price,
+                              stock,
+                              maximum,
+                              healing});
         };
         const auto& stats = level.stats;
         if (IsShopkeeper(*npc))
@@ -112,18 +123,18 @@ namespace Harbor
             add(TradeAction::BuyPotion,
                 L"\ud68c\ubcf5\uc57d \uad6c\ub9e4",
                 L"\uccb4\ub825\uc744 45 \ud68c\ubcf5\ud55c\ub2e4. \uac00\ubc29\uc774\ub098 Q\ub85c \ub9c8\uc2e4 \uc218 \uc788\ub2e4.",
-                8,
+                goods.potionPrice,
                 npc->food,
-                TransferLimit(stats.coins, npc->food, 8, stats.potions, npc->coins),
+                TransferLimit(stats.coins, npc->food, goods.potionPrice, stats.potions, npc->coins),
                 npc->food <= 0
                     ? L"\ud68c\ubcf5\uc57d\uc774 \ub2e4 \ub5a8\uc5b4\uc84c\ub2e4."
                     : L"\ub3c8\uc774\ub098 \ubcf4\uad00\ud560 \uc5ec\uc720\uac00 \ubd80\uc871\ud558\ub2e4.");
             add(TradeAction::SellHide,
                 L"\uac00\uc8fd \ud310\ub9e4",
-                L"\ub0b4 \uac00\uc8fd\uc744 \ud55c \uc7a5\uc5d0 \uc5ec\uc12f \ub0e5\uc529 \ud310\ub2e4.",
-                6,
+                L"\uc0ac\ub0e5\uc73c\ub85c \uc5bb\uc740 \uac00\uc8fd\uc744 \uc7a5\ud130\uc5d0\uc11c \ud310\ub2e4.",
+                goods.hidePrice,
                 stats.hides,
-                TransferLimit(npc->coins, stats.hides, 6, npc->hides, stats.coins),
+                TransferLimit(npc->coins, stats.hides, goods.hidePrice, npc->hides, stats.coins),
                 stats.hides <= 0
                     ? L"\ud314 \uac00\uc8fd\uc774 \uc5c6\ub2e4."
                     : L"\uc0c1\uc778\uc758 \ub3c8\uc774\ub098 \ubcf4\uad00\ud560 \uc5ec\uc720\uac00 \ubd80\uc871\ud558\ub2e4.");
@@ -131,19 +142,21 @@ namespace Harbor
         if (npc->job == Job::Resident)
         {
             int limit = stats.health < stats.MaxHealth()
-                            ? TransferLimit(stats.coins, npc->food, 4, 0, npc->coins)
+                            ? TransferLimit(stats.coins, npc->food, goods.mealPrice, 0, npc->coins)
                             : 0;
             add(TradeAction::BuyMeal,
-                L"\ub530\ub73b\ud55c \uad6d \ud55c \uadf8\ub987",
-                L"\uc5ec\uae30\uc11c \uba39\uace0 \uccb4\ub825\uc744 35 \ud68c\ubcf5\ud55c\ub2e4. \uac00\ubc29\uc5d0 \ub2f4\uae30\uc9c0 \uc54a\ub294\ub2e4.",
-                4,
+                goods.meal,
+                L"\uc5ec\uae30\uc11c \uba39\uace0 \uccb4\ub825\uc744 " + std::to_wstring(goods.mealHealing) +
+                    L" \ud68c\ubcf5\ud55c\ub2e4. \uac00\ubc29\uc5d0 \ub2f4\uae30\uc9c0 \uc54a\ub294\ub2e4.",
+                goods.mealPrice,
                 npc->food,
                 (std::min)(1, limit),
                 stats.health >= stats.MaxHealth()
                     ? L"\uc9c0\uae08\uc740 \ubab8\uc774 \uba40\uca61\ud558\ub2e4."
                 : npc->food <= 0
                     ? L"\ub0a8\uc740 \uc74c\uc2dd\uc774 \uc5c6\ub2e4."
-                    : L"\ub3c8\uc774\ub098 \uac70\ub798\ud560 \uc5ec\uc720\uac00 \ubd80\uc871\ud558\ub2e4.");
+                    : L"\ub3c8\uc774\ub098 \uac70\ub798\ud560 \uc5ec\uc720\uac00 \ubd80\uc871\ud558\ub2e4.",
+                goods.mealHealing);
         }
         if (Holder(ledger) == npc->Id() && IsShopkeeper(*npc))
         {
@@ -239,7 +252,7 @@ namespace Harbor
             stats.coins -= total;
             npc->coins += total;
             --npc->food;
-            stats.health += (std::min)(35, stats.MaxHealth() - stats.health);
+            stats.health += (std::min)(selected->healing, stats.MaxHealth() - stats.health);
             break;
         case TradeAction::BuyLedger:
             stats.coins -= total;

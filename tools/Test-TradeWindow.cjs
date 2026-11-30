@@ -15,6 +15,24 @@ const eligibility = section(trade, "bool World::CanTradeWith(", "bool World::Has
 const close = section(trade, "void World::EndTrade()", "std::vector<TradeOffer>");
 const offers = section(trade, "std::vector<TradeOffer>", "bool World::ExecuteTrade");
 const commit = trade.slice(trade.indexOf("bool World::ExecuteTrade"));
+const marketGoods = section(header, "inline constexpr MarketGoods VillageMarketGoods[]", "static_assert(");
+const markets = [...marketGoods.matchAll(/\{\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(L"[^"]+")/g)]
+    .map(([, potion, hide, meal, healing, dish]) =>
+        ({potion: Number(potion), hide: Number(hide), meal: Number(meal), healing: Number(healing), dish}));
+assert.equal(markets.length, 5);
+assert.equal(new Set(markets.map(market => market.dish)).size, markets.length);
+assert.deepEqual(markets.map(market => market.potion), [8, 9, 10, 6, 9]);
+assert.deepEqual(markets.map(market => market.hide), [6, 5, 9, 6, 7]);
+assert.deepEqual(markets.map(market => market.healing), [35, 40, 35, 30, 50]);
+assert(offers.includes("WorldLayout::MarketAt(npc->WorldPosition())") && !offers.includes("homeVillage"));
+assert(offers.includes("VillageMarketGoods[market]") && offers.includes("goods.mealHealing") &&
+       commit.includes("std::min)(selected->healing, stats.MaxHealth() - stats.health)"));
+assert(game.includes("Harbor::VillageMarketGoods[waypointVillage]"), "The world map must preview the actual market.");
+const world = read("HarborWorld.cpp");
+const exchange = section(world, "void World::Exchange(", "void World::Disclose(");
+assert(exchange.includes("WorldLayout::MarketAt(buyer.WorldPosition())") &&
+       exchange.includes("VillageMarketGoods[market].hidePrice") &&
+       exchange.includes("TransferLimit(buyer.coins, seller.hides, price, buyer.hides, seller.coins)"));
 for (const source of [open, close, offers])
 {
     assert(!/stats\.\w+\s*(?:\+=|-=|\+\+|--|=(?!=))/.test(source));
@@ -79,7 +97,8 @@ assert.equal(limit(80, 5, 8, 0, max - 7), 0);
 assert.equal(limit(80, 5, 8, 0, 0), 5);
 assert.equal(limit(-1, 5, 8, 0, 0), 0);
 let transactionCases = 0;
-for (const price of [4, 6, 8, 30, 40, 50])
+const marketPrices = markets.flatMap(({potion, hide, meal}) => [potion, hide, meal]);
+for (const price of new Set([...marketPrices, 30, 40, 50]))
     for (const wallet of [0, price - 1, price, 100, max])
         for (const stock of [0, 1, 4, max])
             for (const owned of [0, 3, max - 1, max])
@@ -162,6 +181,7 @@ console.log(JSON.stringify({
     story_confirmation : true,
     displayed_partner_revalidated_on_open : true,
     fixed_partner_revalidated : true,
+    regional_market_count : markets.length,
     game_build_performed : false,
     game_execution_performed : false
 }));
