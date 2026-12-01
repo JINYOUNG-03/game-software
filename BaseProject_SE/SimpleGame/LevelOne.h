@@ -186,6 +186,7 @@ namespace Level
         void CancelEnemyAttacksTargeting(ActorId target);
         std::vector<EnemyAttackImpact> ConsumeEnemyAttackImpacts();
         bool DamagePlayer(int damage, ActorId source = InvalidActorId);
+        bool ConsumePlayerDamage();
         bool ConsumePlayerRecovery();
         void MoveActor(Actor& actor, float dx, float dy);
         std::vector<Position> FindPath(const Position& from,
@@ -200,11 +201,12 @@ namespace Level
             return levelUpNoticeTime > 0;
         }
 
-        void UsePotion();
+        bool UsePotion();
         void Allocate(int attribute);
         bool Walkable(float x, float y) const;
         bool ClearLine(const Position& from, const Position& to) const;
         bool AllWalkableConnected() const;
+        Terrain PlayerTerrain() const;
         const Tile& At(int x, int y) const;
         void UpdateVisibleChunks();
         void DrainFloodedLane();
@@ -306,6 +308,7 @@ namespace Level
         float attackCooldown = 0;
         bool attackImpactPending = false;
         PlayerStrike attackImpact = PlayerStrike::None;
+        bool playerDamaged = false;
         bool playerRecovered = false;
         float navigationTime = 0;
         float levelUpNoticeTime = 0;

@@ -37,6 +37,7 @@
     <ClInclude Include="InventoryPresentation.h" />
     <ClInclude Include="HarborWorld.h" />
     <ClInclude Include="GameSave.h" />
+    <ClInclude Include="GameAudio.h" />
     <ClInclude Include="Trade.h" />
     <ClInclude Include="TradePresentation.h" />
     <ClInclude Include="WorldMonitor.h" />
@@ -62,6 +63,7 @@
     <ClCompile Include="LevelOne.cpp" />
     <ClCompile Include="HarborWorld.cpp" />
     <ClCompile Include="GameSave.cpp" />
+    <ClCompile Include="GameAudio.cpp" />
     <ClCompile Include="HarborTrade.cpp" />
     <ClCompile Include="WorldMonitor.cpp" />
     <ClCompile Include="Actor.cpp" />

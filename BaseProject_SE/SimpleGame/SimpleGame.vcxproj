@@ -171,6 +171,7 @@
     <ClInclude Include="InventoryPresentation.h" />
     <ClInclude Include="HarborWorld.h" />
     <ClInclude Include="GameSave.h" />
+    <ClInclude Include="GameAudio.h" />
     <ClInclude Include="Trade.h" />
     <ClInclude Include="TradePresentation.h" />
     <ClInclude Include="WorldMonitor.h" />
@@ -190,6 +191,7 @@
     <ClCompile Include="LevelOne.cpp" />
     <ClCompile Include="HarborWorld.cpp" />
     <ClCompile Include="GameSave.cpp" />
+    <ClCompile Include="GameAudio.cpp" />
     <ClCompile Include="HarborTrade.cpp" />
     <ClCompile Include="WorldMonitor.cpp" />
     <ClCompile Include="Actor.cpp" />
@@ -229,7 +231,7 @@
       <PreprocessorDefinitions>NOMINMAX;GLEW_STATIC;GLEW_NO_GLU;GLFW_INCLUDE_NONE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>windowscodecs.lib;ole32.lib;opengl32.lib;gdi32.lib;psapi.lib;ws2_32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>windowscodecs.lib;ole32.lib;opengl32.lib;gdi32.lib;psapi.lib;ws2_32.lib;xaudio2.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -271,6 +273,13 @@
     <None Include="..\..\resource\haedong_runtime\import_report.json" />
     <None Include="..\..\tools\Compile-ResourceSprites.cjs" />
   </ItemGroup>
+  <Target Name="CopyGameAudio" AfterTargets="Build">
+    <ItemGroup>
+      <AudioClips Include="$(ProjectDir)..\..\resource\Audio\*.wav" />
+    </ItemGroup>
+    <MakeDir Directories="$(OutDir)Audio" />
+    <Copy SourceFiles="@(AudioClips)" DestinationFolder="$(OutDir)Audio" SkipUnchangedFiles="true" />
+  </Target>
   <Target Name="CopyFontAndLibraryLicenses" AfterTargets="Build">
     <ItemGroup>
       <FontAssets Include="$(ProjectDir)..\..\resource\Fonts\NanumGothic-Regular.ttf;$(ProjectDir)..\..\resource\Fonts\OFL-NanumGothic.txt" />

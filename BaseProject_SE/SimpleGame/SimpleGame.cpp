@@ -26,10 +26,12 @@
 #include "InventoryPresentation.h"
 #include "TradePresentation.h"
 #include "GameSave.h"
+#include "GameAudio.h"
 
 namespace
 {
     Monitor::Server worldMonitor;
+    Audio::Mixer gameAudio;
     constexpr int ScreenWidth = 1280;
     constexpr int ScreenHeight = 800;
     constexpr int MapSize = Level::MapSize;
@@ -132,6 +134,7 @@ namespace
 
     bool keys[256] = {};
     bool interactionPressed = false;
+    bool audioTogglePressed = false;
     ActorId interactionTarget = InvalidActorId;
     bool potionPressed = false;
     bool tradePressed = false;
@@ -816,7 +819,11 @@ namespace
         const Actor* target = firstLevel.Scene().Find(interactionTarget);
         if (target && target->Kind() == ActorKind::Loot)
         {
-            if (!firstLevel.PickUp(interactionTarget))
+            if (firstLevel.PickUp(interactionTarget))
+            {
+                gameAudio.Play(Audio::Cue::Loot);
+            }
+            else
             {
                 firstLevel.message =
                     L"\uc804\ub9ac\ud488\uc5d0 \ub2e4\uc2dc \uac00\uae4c\uc774 \uac00\uc790.";
@@ -2259,10 +2266,13 @@ namespace
     {
         if (paused)
         {
-            renderer->DrawSolidRect(640, 400, 500, 126, .03f, .05f, .06f, .96f);
-            DrawText(409, 373, L"\uc77c\uc2dc\uc815\uc9c0 \u00b7 ESC \ub3cc\uc544\uac00\uae30");
-            DrawText(409, 404, SaveShortcutHint);
-            DrawWrapped(409, 434, checkpointNotice, 460, 1);
+            renderer->DrawSolidRect(640, 400, 500, 150, .03f, .05f, .06f, .96f);
+            DrawText(409, 362, L"\uc77c\uc2dc\uc815\uc9c0 \u00b7 ESC \ub3cc\uc544\uac00\uae30");
+            DrawText(409, 390, SaveShortcutHint);
+            DrawText(409,
+                     416,
+                     gameAudio.Muted() ? L"F8 \uc18c\ub9ac \ucf1c\uae30" : L"F8 \uc18c\ub9ac \ub044\uae30");
+            DrawWrapped(409, 445, checkpointNotice, 460, 1);
         }
     }
 
@@ -2597,6 +2607,14 @@ namespace
                harbor.Trading().Active() || worldMap || loadConfirmation;
     }
 
+    void UsePotion()
+    {
+        if (firstLevel.UsePotion())
+        {
+            gameAudio.Play(Audio::Cue::Potion);
+        }
+    }
+
     void UpdateInventoryInput()
     {
         Perf::Scope scope(Perf::Cpu::InventoryInput);
@@ -2628,7 +2646,7 @@ namespace
         if (potionPressed ||
             (inventoryUsePressed && slots[size_t(inventorySelection)].item == Inventory::Item::Potion))
         {
-            firstLevel.UsePotion();
+            UsePotion();
             inventoryActionNote = firstLevel.message;
         }
         if (attributePressed)
@@ -2715,7 +2733,10 @@ namespace
                 }
                 else
                 {
-                    harbor.ExecuteTrade(offer.action, tradeQuantity);
+                    if (harbor.ExecuteTrade(offer.action, tradeQuantity))
+                    {
+                        gameAudio.Play(Audio::Cue::Trade);
+                    }
                     tradeConfirmPending = false;
                     tradeQuantity = 1;
                 }
@@ -2876,6 +2897,10 @@ namespace
     void Update(float dt)
     {
         Perf::Scope scope(Perf::Cpu::Update);
+        if (std::exchange(audioTogglePressed, false))
+        {
+            gameAudio.ToggleMute();
+        }
         const auto requestedDodge = std::exchange(dodgeInput, std::nullopt);
         if (WorldPaused())
         {
@@ -3019,17 +3044,37 @@ namespace
         if (queuedDodge && firstLevel.BeginDodge(queuedDodge->x, queuedDodge->y))
         {
             queuedDodge.reset();
+            gameAudio.Play(Audio::Cue::Dodge);
         }
+        // The 12-frame walk cycle has two footfalls.
+        constexpr float HalfWalkCycle = 3.14159265f;
+        const int previousStep = int(firstLevel.walkPhase / HalfWalkCycle);
         firstLevel.MovePlayer(movement.x, movement.y, dt);
+        const int step = int(firstLevel.walkPhase / HalfWalkCycle);
+        if (step != previousStep && firstLevel.moving && !firstLevel.Dodging() &&
+            firstLevel.attackAnimation <= 0)
+        {
+            const Audio::Cue cue = firstLevel.PlayerTerrain() == Level::Terrain::Road ? Audio::Cue::RoadStep
+                                                                                      : Audio::Cue::GrassStep;
+            gameAudio.Play(cue, step % 2 == 0 ? .95f : 1.05f);
+        }
         firstLevel.Update(dt);
         const Level::PlayerStrike beastStrike = firstLevel.ConsumeAttackImpact();
         if (beastStrike != Level::PlayerStrike::None)
         {
             const Level::PlayerStrike strike = (std::max)(beastStrike, harbor.PlayerAttack());
+            if (strike == Level::PlayerStrike::Hit)
+            {
+                gameAudio.Play(Audio::Cue::Hit);
+            }
             strikeMissHint = StrikeMissHint(strike);
             strikeHintTime = strikeMissHint ? .85f : 0.0f;
         }
         harbor.Update(dt);
+        if (firstLevel.ConsumePlayerDamage())
+        {
+            gameAudio.Play(Audio::Cue::Hurt);
+        }
         if (firstLevel.ConsumePlayerRecovery())
         {
             navigationRoute = {};
@@ -3099,12 +3144,12 @@ namespace
         }
         if (potionPressed)
         {
-            firstLevel.UsePotion();
+            UsePotion();
             potionPressed = false;
         }
-        if (keys[' '] && !queuedDodge)
+        if (keys[' '] && !queuedDodge && firstLevel.Attack())
         {
-            firstLevel.Attack();
+            gameAudio.Play(Audio::Cue::Swing);
         }
         if (harbor.Conversation().Active())
         {
@@ -3130,21 +3175,29 @@ void RenderScene()
     if (glfwWindowShouldClose(gameWindow) || glfwGetWindowAttrib(gameWindow, GLFW_ICONIFIED) ||
         outputWidth <= 0 || outputHeight <= 0)
     {
+        gameAudio.SetSuspended(true);
         const Vec3 player = PlayerPosition();
         profiler.SetSceneState(firstLevel.seed, player.x, player.y, 0, true, outputWidth, outputHeight);
         profiler.EndFrame("window_suspended");
         profiler.ResetFrameClock();
         return;
     }
+    gameAudio.SetSuspended(false);
     renderer->SetOutputSize(outputWidth, outputHeight);
     const auto now = std::chrono::steady_clock::now();
     float dt = previousTime.time_since_epoch().count()
                    ? std::chrono::duration<float>(now - previousTime).count()
                    : 0;
     previousTime = now;
+    const bool inDialogue = harbor.Conversation().Active();
     Update((std::min)(dt, .05f));
+    if (!inDialogue && harbor.Conversation().Active())
+    {
+        gameAudio.Play(Audio::Cue::Dialogue);
+    }
     UpdateNavigationRoute((std::min)(dt, .05f));
     const Vec3 player = PlayerPosition();
+    gameAudio.Update((std::min)(dt, .05f), WorldLayout::VillageAt(player) == 0, WorldPaused());
     Vec3 camera = player;
     if (!WorldPaused())
     {
@@ -3454,6 +3507,14 @@ void WindowKey(GLFWwindow*, int key, int, int action, int)
     {
         return;
     }
+    if (key == GLFW_KEY_F8)
+    {
+        if (action == GLFW_PRESS)
+        {
+            audioTogglePressed = !audioTogglePressed;
+        }
+        return;
+    }
     if (key == GLFW_KEY_LEFT && harbor.Conversation().Active())
     {
         if (action == GLFW_PRESS)
@@ -3575,6 +3636,7 @@ void Close()
         glfwMakeContextCurrent(gameWindow);
     }
     worldMonitor.Stop();
+    gameAudio.Shutdown();
     Perf::Profiler::Get().Shutdown();
     delete renderer;
     renderer = nullptr;
@@ -3674,12 +3736,14 @@ int main()
     harbor.Initialize();
     InitializeSceneActors();
     UpdatePromptActor();
+    gameAudio.Initialize();
     worldMonitor.Start();
     Perf::Profiler::Get().EndFrame("startup");
     while (!glfwWindowShouldClose(gameWindow))
     {
         if (glfwGetWindowAttrib(gameWindow, GLFW_ICONIFIED) || outputWidth <= 0 || outputHeight <= 0)
         {
+            gameAudio.SetSuspended(true);
             glfwWaitEventsTimeout(.05);
             previousTime = std::chrono::steady_clock::now();
             Perf::Profiler::Get().ResetFrameClock();

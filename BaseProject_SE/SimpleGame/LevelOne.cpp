@@ -286,6 +286,12 @@ namespace Level
         return tiles[y * MapSize + x];
     }
 
+    Terrain FirstLevel::PlayerTerrain() const
+    {
+        const Position grid = ToGrid(Player().WorldPosition());
+        return At(int(std::floor(grid.x)), int(std::floor(grid.y))).terrain;
+    }
+
     bool FirstLevel::Open(int x, int y) const
     {
         const auto& tile = At(x, y);
@@ -526,7 +532,7 @@ namespace Level
         attackCooldown = 0;
         dodgeRemaining = dodgeCooldown = 0;
         enemyAttackImpacts.clear();
-        playerRecovered = false;
+        playerDamaged = playerRecovered = false;
         invulnerability = 2;
         navigationTime = 0;
         hurtFlash = 0;
@@ -1518,6 +1524,7 @@ namespace Level
         const int appliedDamage = (std::min)(stats.health, (std::max)(1, damage - stats.Defense()));
         stats.health -= appliedDamage;
         ReportHit(Player(), appliedDamage, source);
+        playerDamaged = true;
         invulnerability = .6f;
         hurtFlash = .22f;
         if (stats.health <= 0)
@@ -1570,6 +1577,11 @@ namespace Level
             Notify(
                 L"\uc4f0\ub7ec\uc84c\ub2e4\uac00 \ub2e4\uc2dc \uc77c\uc5b4\uc130\ub2e4. \uccb4\ub825\uc744 \ud68c\ubcf5\ud588\ub2e4.");
         }
+    }
+
+    bool FirstLevel::ConsumePlayerDamage()
+    {
+        return std::exchange(playerDamaged, false);
     }
 
     bool FirstLevel::ConsumePlayerRecovery()
@@ -1771,24 +1783,25 @@ namespace Level
         return true;
     }
 
-    void FirstLevel::UsePotion()
+    bool FirstLevel::UsePotion()
     {
         if (stats.potions <= 0)
         {
             Notify(
                 L"\ud68c\ubcf5\uc57d\uc774 \uc5c6\ub2e4. \uc7a5\ud130\uc5d0\uc11c \uad6c\ud574 \ubcf4\uc790.");
-            return;
+            return false;
         }
         const int maxHealth = stats.MaxHealth();
         if (stats.health >= maxHealth)
         {
             Notify(L"\uccb4\ub825\uc774 \uc774\ubbf8 \uac00\ub4dd \ucc3c\ub2e4.");
-            return;
+            return false;
         }
         const int healed = (std::min)(stats.PotionHealing(), maxHealth - stats.health);
         --stats.potions;
         stats.health += healed;
         Notify(L"\ud68c\ubcf5\uc57d \uc0ac\uc6a9 \u00b7 \uccb4\ub825 +" + std::to_wstring(healed));
+        return true;
     }
 
     std::wstring DescribeAttributeChange(const Stats& before, const Stats& after, int attribute)

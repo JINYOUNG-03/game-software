@@ -1,7 +1,7 @@
 # GLFW 전환과 Windows 빌드
 
 지원 범위는 Windows의 다른 PC와 Visual Studio 환경이다. 창·입력·실행 루프를 FreeGLUT에서
-GLFW 3.4로 변경했다. GDI 한글 래스터화, WIC 이미지 로딩, Winsock 모니터는 Windows 기능을 사용한다.
+GLFW 3.4로 변경했다. GDI 한글 래스터화, WIC 이미지 로딩, Winsock 모니터, XAudio2 재생은 Windows 기능을 사용한다.
 Linux/macOS 포팅은 이번 범위에 포함하지 않는다.
 
 ## 다른 PC에서 빌드
@@ -19,7 +19,7 @@ Visual Studio 2022의 **C++를 사용한 데스크톱 개발**, MSVC v143, Windo
   복사하는 과정이 필요하지 않다. Windows 자체 DLL과 OpenGL 드라이버는 대상 PC에서 제공해야 한다.
 - 중간 파일·정적 라이브러리는 LocalAppData의 프로젝트·컴파일러·플랫폼·구성별 경로에 분리한다.
   기존 OneDrive 작업 폴더와 컴파일러 매핑 파일이 충돌하지 않도록 한다.
-- 빌드 후 실행 파일 옆에 `Shaders`, `Resources`, `Monitor`, `Fonts`, `Licenses`가 자동 복사된다.
+- 빌드 후 실행 파일 옆에 `Shaders`, `Resources`, `Monitor`, `Fonts`, `Licenses`, `Audio`가 자동 복사된다.
   배포할 때는 exe만 옮기지 말고 이 폴더도 함께 옮긴다.
 - 과거 `Dependencies` 폴더의 FreeGLUT/GLEW 헤더·lib 및 기존 출력 폴더의 DLL은 사용하지 않는다.
   기존 파일은 보존했으며 새 빌드는 그 경로를 링크하지 않는다.

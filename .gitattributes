@@ -10,3 +10,4 @@ third_party/glfw/** -whitespace
 third_party/glew/** -whitespace
 resource/Fonts/*.ttf binary
 resource/Fonts/OFL-NanumGothic.txt -whitespace
+resource/Audio/*.wav binary

@@ -101,7 +101,7 @@ const hud = game.match(/void DrawHud\(\)[\s\S]*?(?=const wchar_t\* InventoryName
 assert(hud.includes("float(stats.health) / maxHealth") && hud.includes("healthRatio <= .30f"));
 assert(hud.includes("if (lowHealth && !WorldPaused())") && hud.includes("stats.potions > 0"));
 assert(hud.includes("firstLevel.HasRecentLevelUp()"));
-const potion = level.match(/void FirstLevel::UsePotion\(\)[\s\S]*?(?=std::wstring DescribeAttributeChange)/)[0];
+const potion = level.match(/bool FirstLevel::UsePotion\(\)[\s\S]*?(?=std::wstring DescribeAttributeChange)/)[0];
 const consumed = potion.indexOf("--stats.potions");
 for (const guard of ["if (stats.potions <= 0)", "if (stats.health >= maxHealth)"])
 {
@@ -111,6 +111,8 @@ for (const guard of ["if (stats.potions <= 0)", "if (stats.health >= maxHealth)"
 assert(potion.includes("(std::min)(stats.PotionHealing(), maxHealth - stats.health)") &&
        potion.includes("stats.health += healed") && potion.includes("std::to_wstring(healed)"),
        "The displayed amount must match the healing actually applied");
+assert.equal((potion.slice(0, consumed).match(/return false;/g) || []).length, 2);
+assert(potion.lastIndexOf("return true;") > potion.indexOf("stats.health += healed"));
 assert(game.includes("InventoryDescription(selected.item, stats)") &&
        game.includes("std::to_wstring(stats.PotionHealing())") &&
        trade.includes("std::to_wstring(stats.PotionHealing())"));
