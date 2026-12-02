@@ -30,6 +30,17 @@ foreach ($contract in @('worldMonitor.Start()', 'worldMonitor.Stop()',
 {
     if (-not $game.Contains($contract)) { throw "Missing monitor lifecycle hook: $contract" }
 }
+$start = [regex]::Match($server, '(?s)bool Server::Start\(\).*?(?=void Server::Stop\()').Value
+if ($start -notmatch 'state.started = true;[^}]*OpenDashboard\(\);\s*return true;' -or
+    [regex]::Matches($server, 'OpenDashboard\(\);').Count -ne 1 -or
+    $game.IndexOf('worldMonitor.Start()') -gt $game.IndexOf('gameAudio.Initialize()'))
+{ throw 'Open the dashboard once, after the listener and worker start and before audio initializes COM.' }
+foreach ($contract in @('DashboardUrl[] = L"http://127.0.0.1:18765/"', 'launch.lpFile = DashboardUrl',
+                       'COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE', 'SEE_MASK_FLAG_NO_UI',
+                       'ShellExecuteExW(&launch)', 'CoUninitialize()', 'browser_open_failed'))
+{
+    if (-not $server.Contains($contract)) { throw "Missing Windows dashboard launch behavior: $contract" }
+}
 foreach ($key in @('counts', 'settlements', 'name', 'rumors', 'mood', 'mood_source', 'population',
                   'npcs_present', 'goal_weight_totals', 'faction_population', 'recent_events',
                   'home_settlement_id', 'current_settlement_id', 'monsters_alive', 'monsters_total',
@@ -53,8 +64,9 @@ foreach ($file in @('WorldMonitor.cpp', 'WorldMonitor.h', 'Monitor\index.html', 
     { throw "Missing project/filter registration: $file" }
 }
 if (-not $project.SelectSingleNode("//*[@Name='CopyMonitorAssets']") -or
-    -not $project.OuterXml.Contains('ws2_32.lib'))
-{ throw 'Missing monitor asset deployment or Winsock library.' }
+    -not $project.OuterXml.Contains('ws2_32.lib') -or
+    -not $project.OuterXml.Contains('shell32.lib'))
+{ throw 'Missing monitor asset deployment, Winsock or Windows Shell library.' }
 foreach ($id in @('overview', 'settlements', 'npcs', 'search', 'job', 'action', 'settlement',
                   'show-dead', 'npc-detail', 'events', 'json', 'toggle', 'retry', 'download'))
 {
@@ -63,5 +75,6 @@ foreach ($id in @('overview', 'settlements', 'npcs', 'search', 'job', 'action', 
 [pscustomobject]@{
     event = 'monitor_static_contracts'; passed = $true; loopback_only = $true
     snapshot_interval_ms = 1000; read_only = $true; background_network = $true
+    browser_launch_after_start = $true
     game_build_performed = $false; game_execution_performed = $false; browser_test_performed = $false
 } | ConvertTo-Json

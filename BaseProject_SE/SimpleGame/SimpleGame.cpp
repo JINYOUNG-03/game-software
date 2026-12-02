@@ -3736,8 +3736,8 @@ int main()
     harbor.Initialize();
     InitializeSceneActors();
     UpdatePromptActor();
-    gameAudio.Initialize();
     worldMonitor.Start();
+    gameAudio.Initialize();
     Perf::Profiler::Get().EndFrame("startup");
     while (!glfwWindowShouldClose(gameWindow))
     {

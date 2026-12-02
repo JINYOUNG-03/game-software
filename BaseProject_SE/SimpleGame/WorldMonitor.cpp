@@ -1,6 +1,8 @@
 #include "stdafx.h"
 #include <WinSock2.h>
 #include <Windows.h>
+#include <objbase.h>
+#include <shellapi.h>
 #include "WorldMonitor.h"
 #include "HarborWorld.h"
 #include "Profiler.h"
@@ -21,8 +23,32 @@ namespace Monitor
     namespace
     {
         constexpr unsigned short Port = 18765;
+        constexpr wchar_t DashboardUrl[] = L"http://127.0.0.1:18765/";
         constexpr std::uint64_t SnapshotIntervalMs = 1000;
         constexpr std::uint64_t SubscriptionTimeoutMs = 5000;
+
+        void OpenDashboard()
+        {
+            const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+            if (FAILED(com))
+            {
+                std::cerr << "[monitor] browser_com_failed code=" << com << '\n';
+                return;
+            }
+
+            SHELLEXECUTEINFOW launch{};
+            launch.cbSize = sizeof(launch);
+            launch.fMask = SEE_MASK_FLAG_NO_UI;
+            launch.lpVerb = L"open";
+            launch.lpFile = DashboardUrl;
+            launch.nShow = SW_SHOWNORMAL;
+            if (!ShellExecuteExW(&launch))
+            {
+                const DWORD error = GetLastError();
+                std::cerr << "[monitor] browser_open_failed code=" << error << '\n';
+            }
+            CoUninitialize();
+        }
 
         std::uint64_t NowMs()
         {
@@ -347,6 +373,7 @@ namespace Monitor
         }
         state.started = true;
         std::cout << "[monitor] http://127.0.0.1:18765/ (read-only JSON, 1 second snapshots)\n";
+        OpenDashboard();
         return true;
     }
 
