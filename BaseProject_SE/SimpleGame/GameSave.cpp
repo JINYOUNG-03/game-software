@@ -16,7 +16,7 @@ namespace
 {
     using Result = GameSave::Result;
     using Position = Level::Position;
-    constexpr int SaveVersion = 2;
+    constexpr int SaveVersion = 3;
     constexpr DWORD MaxSaveBytes = 512 * 1024;
     constexpr int NpcCount = WorldLayout::VillageCount * WorldLayout::NpcsPerVillage;
     constexpr int MaxDrops = 256;
@@ -226,6 +226,7 @@ struct GameSave::State
     unsigned long accounts = 0;
     size_t trailClues = 0;
     int trailAftermathStep = 0;
+    int gingilParcel = 0;
 
     template <class T> static auto StoryValues(T& s)
     {
@@ -377,7 +378,8 @@ struct GameSave::State
             !InRange(minutes, 360, 100000000) || !InRange(drainReportedAt, 360, minutes) ||
             !InRange(hideJob, 0, 2) || !InRange(recordChoice, 0, 3) || !InRange(trailNotice, 0, 2) ||
             !InRange(trailAftermathStep, 0, Harbor::TrailAftermathStepCount) || !InRange(flood, 0, 100) ||
-            accounts > 15 || trailClues > 3 || consequence.size() > 2048)
+            !InRange(gingilParcel, 0, int(Harbor::GingilParcel::AtHillside)) || accounts > 15 ||
+            trailClues > 3 || consequence.size() > 2048)
         {
             return false;
         }
@@ -471,6 +473,7 @@ bool GameSave::Capture(State& state, const Level::FirstLevel& level, const Harbo
     state.hideJob = int(world.hideJob);
     state.recordChoice = int(world.recordChoice);
     state.trailNotice = int(world.trailNotice);
+    state.gingilParcel = int(world.gingilParcel);
     state.accounts = world.ledgerAccountsHeard.to_ulong();
     state.barrierBlocks = scene.Get(world.barrier).BlocksMovement();
     for (ActorId id : {world.ledger, world.key})
@@ -529,6 +532,8 @@ void GameSave::Restore(const State& state, Level::FirstLevel& level, Harbor::Wor
     world.hideJob = Harbor::World::HideJob(state.hideJob);
     world.recordChoice = Harbor::RecordChoice(state.recordChoice);
     world.trailNotice = Harbor::TrailNotice(state.trailNotice);
+    world.gingilParcel = Harbor::GingilParcel(state.gingilParcel);
+    world.RefreshGingilParcel();
     world.ledgerAccountsHeard = std::bitset<4>(state.accounts);
     world.history.assign(state.events.begin(), state.events.begin() + state.eventCount);
 
@@ -630,7 +635,7 @@ GameSave::Result GameSave::Save(const Level::FirstLevel& level, const Harbor::Wo
             out << L'\n';
             return bool(out);
         });
-    if (!encoded || !(out << state.trailAftermathStep << L'\n'))
+    if (!encoded || !(out << state.trailAftermathStep << L'\n' << state.gingilParcel << L'\n'))
     {
         return Result::IoError;
     }
@@ -666,7 +671,7 @@ GameSave::Result GameSave::Load(Level::FirstLevel& level, Harbor::World& world)
     int version = 0;
     std::uint64_t checksum = 0;
     if (!(header >> magic >> version >> checksum) || !(header >> std::ws).eof() || magic != L"HAEDONG_SAVE" ||
-        (version != 1 && version != SaveVersion))
+        version < 1 || version > SaveVersion)
     {
         return Result::Invalid;
     }
@@ -685,7 +690,8 @@ GameSave::Result GameSave::Load(Level::FirstLevel& level, Harbor::World& world)
             return bool(in);
         });
     const bool aftermathDecoded = version == 1 || bool(in >> state.trailAftermathStep);
-    if (!decoded || !aftermathDecoded || !(in >> std::ws).eof() || !state.Valid())
+    const bool parcelDecoded = version < 3 || bool(in >> state.gingilParcel);
+    if (!decoded || !aftermathDecoded || !parcelDecoded || !(in >> std::ws).eof() || !state.Valid())
     {
         return Result::Invalid;
     }

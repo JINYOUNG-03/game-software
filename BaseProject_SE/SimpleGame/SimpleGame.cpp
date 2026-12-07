@@ -1142,6 +1142,14 @@ namespace
                 }
             }
         }
+        if (!wholeWorld)
+        {
+            if (const Actor* parcel = firstLevel.Scene().Find(harbor.GingilParcelSite());
+                parcel && parcel->IsVisible())
+            {
+                marker(parcel->WorldPosition(), .37f, .87f, .69f, 5, false);
+            }
+        }
         if (wholeWorld)
         {
             for (int village = 0; village < WorldLayout::VillageCount; ++village)

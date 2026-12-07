@@ -164,6 +164,38 @@ namespace Harbor
         };
 
         constexpr size_t TrailClueCount = std::size(TrailStops) - 1;
+        constexpr int GingilVillage = 2;
+        constexpr int GingilKeeperSlot = 10;
+        constexpr wchar_t GingilKeeperName[] = L"\ubcf5\ub840";
+
+        struct ParcelLocation
+        {
+            float x, y;
+            const wchar_t* label;
+            const wchar_t* report;
+        };
+
+        constexpr ParcelLocation GingilLocations[] = {
+            {-6, 0, L"\ubcf5\ub840\uc758 \uc57d \uafb8\ub7ec\ubbf8", L""},
+            {0,
+             8,
+             L"\uc7a5\ud130 \uc57d \ub098\ub214 \uc790\ub9ac",
+             L"\uc7a5\ud130 \uac8c\uc2dc\ud310 \uc67c\ucabd \uc544\ub798\uc758 \uc57d \ub098\ub214 \uc790\ub9ac\uc5d0\uc11c F\ub85c \uafb8\ub7ec\ubbf8\ub97c \uac74\ub124\uc790."},
+            {14,
+             0,
+             L"\ube44\ud0c8\uc9d1 \uc57d \ubc1b\ub294 \uc790\ub9ac",
+             L"\uc7a5\ud130 \uac8c\uc2dc\ud310 \uc624\ub978\ucabd \uc544\ub798\ub85c \ub09c \uae38 \ub05d\uc5d0\uc11c F\ub85c \uafb8\ub7ec\ubbf8\ub97c \ub0b4\ub824\ub193\uc790."},
+            {0,
+             8,
+             L"\uc7a5\ud130\uc5d0 \ub3c4\ucc29\ud55c \uc57d \uafb8\ub7ec\ubbf8",
+             L"\uc7a5\ud130\uc5d0\uc11c \uc57d\uc744 \ud55c \ucca9\uc529 \ub098\ub234\ub2e4. \uc904\uc5d0 \uc120 \uc0ac\ub78c\ub4e4\uc740 \uc624\ub298 \uc57d\uc744 \ubc1b\uc558\uc9c0\ub9cc, \ube44\ud0c8\uc9d1 \ubaab\uc740 \ub530\ub85c \ub0a8\uc9c0 \uc54a\uc558\ub2e4."},
+            {14,
+             0,
+             L"\ube44\ud0c8\uc9d1\uc5d0 \ub3c4\ucc29\ud55c \uc57d \uafb8\ub7ec\ubbf8",
+             L"\uc7a5\ud130\uc5d0 \ub098\uc624\uc9c0 \ubabb\ud55c \ube44\ud0c8\uc9d1\uc5d0 \uc57d\uc774 \ub2ff\uc558\ub2e4. \uc7a5\ud130\uc5d0\uc11c \uae30\ub2e4\ub9b0 \uc0ac\ub78c\ub4e4\uc740 \ub2e4\uc74c \uc57d \uc218\ub808\ub97c \uae30\ub2e4\ub824\uc57c \ud55c\ub2e4."},
+        };
+        static_assert(std::size(GingilLocations) == size_t(GingilParcel::AtHillside) + 1);
+
         constexpr wchar_t ChapterTitle[] = L"\ubb3c\uae38 \uc544\ub798\uc758 \uc774\ub984\ub4e4";
 
         struct AftermathBeat
@@ -874,6 +906,8 @@ namespace Harbor
         trailNotice = TrailNotice::None;
         trailAftermathStep = 0;
         aftermathResidents.fill(InvalidActorId);
+        gingilParcel = GingilParcel::Waiting;
+        gingilKeeper = InvalidActorId;
         questStep = TakeHideJob;
         consequence.clear();
         random.seed(level.seed ^ 0x48415242u);
@@ -909,6 +943,12 @@ namespace Harbor
             node.shadowWidth = 65;
             sites[i] = node.Id();
         }
+        Landmark& parcel = level.Scene().Create<Landmark>(worldRoot, "GingilMedicineParcel", ActorKind::Prop);
+        gingilParcelSite = parcel.Id();
+        parcel.site = -1;
+        parcel.drawable = true;
+        parcel.shadowWidth = 24;
+        RefreshGingilParcel();
         for (int i = 0; i < 2; ++i)
         {
             Actor& item = level.Scene().Create(worldRoot, i ? "SluiceKey" : "MissingLedger", ActorKind::Prop);
@@ -1070,6 +1110,11 @@ namespace Harbor
                 npc.name = aftermathResident == 0 ? AftermathFor(TrailNotice::Names, 0).speaker
                                                   : AftermathFor(TrailNotice::Route, 0).speaker;
             }
+            if (village == GingilVillage && slot == GingilKeeperSlot)
+            {
+                gingilKeeper = npc.Id();
+                npc.name = GingilKeeperName;
+            }
             npc.line = source.line;
             if (i >= WorldLayout::NpcAppearanceCount)
             {
@@ -1087,6 +1132,10 @@ namespace Harbor
             npc.courierWait = 3 + float(slot % 3);
             Position c = WorldLayout::VillageCenter(village);
             Position home = {c.x - 12 + float(slot % 5) * 6, c.y - 12 + float(slot / 5) * 6, 0};
+            if (npc.Id() == gingilKeeper)
+            {
+                home.x = c.x - 8;
+            }
             if (i < 5)
             {
                 home = WorldLayout::Town(source.p.x, source.p.y);
@@ -2250,6 +2299,10 @@ namespace Harbor
                 return artifact;
             }
         }
+        if (CanInspect(gingilParcelSite))
+        {
+            return gingilParcelSite;
+        }
         for (ActorId site : sites)
         {
             if (CanInspect(site))
@@ -2427,6 +2480,14 @@ namespace Harbor
         {
             ApplyTrailAftermathChoice(dialogue.source);
             return;
+        }
+        else if (selected.effect == DialogueEffect::BringParcelToMarket ||
+                 selected.effect == DialogueEffect::BringParcelToHillside)
+        {
+            ChooseGingilDelivery(dialogue.source,
+                                 selected.effect == DialogueEffect::BringParcelToMarket
+                                     ? GingilParcel::ToMarket
+                                     : GingilParcel::ToHillside);
         }
         if (selected.next < 0 || size_t(selected.next) >= dialogue.pages.size())
         {
@@ -2890,6 +2951,76 @@ namespace Harbor
                AftermathFor(trailNotice, TrailAftermathStepCount - 1).result;
     }
 
+    void World::RefreshGingilParcel()
+    {
+        auto& parcel = static_cast<Landmark&>(level.Scene().Get(gingilParcelSite));
+        const auto& location = GingilLocations[size_t(gingilParcel)];
+        const Position center = WorldLayout::Waystation();
+        parcel.SetWorldPosition(Reachable({center.x + location.x, center.y + location.y, 0}));
+        parcel.label = location.label;
+        parcel.model = gingilParcel == GingilParcel::ToMarket || gingilParcel == GingilParcel::ToHillside
+                           ? "notice"
+                           : "loot0";
+    }
+
+    void World::BeginGingilParcelDialogue(ActorId source)
+    {
+        const auto* keeper = dynamic_cast<const Npc*>(level.Scene().Find(gingilKeeper));
+        EndDialogue();
+        dialogue.source = source;
+        const bool note = source == gingilParcelSite;
+        dialogue.pages.push_back(
+            {note ? L"\uafb8\ub7ec\ubbf8\uc5d0 \ubb36\uc778 \ucabd\uc9c0" : GingilKeeperName,
+             note
+                 ? L"\ubcf5\ub840\uac00 \ub0a8\uae34 \uae00\uc774\ub2e4. \uc624\ub298 \uae34\uae38\uc5d0 \ub4e4\uc5b4\uc628 \uc57d\uc740 \uc774 \uafb8\ub7ec\ubbf8\ubfd0\uc774\ub2e4. \uc7a5\ud130\uc5d0 \uc904 \uc120 \uc0ac\ub78c\ub3c4 \ub9ce\uace0, \ube44\ud0c8\uc9d1\uc5d0\uc120 \uc553\ub294 \uc2dd\uad6c\ub97c \ub450\uace0 \ub098\uc62c \uc0ac\ub78c\uc774 \uc5c6\ub2e4."
+             : CanHearFrom(keeper) && (keeper->knowledge & Knowledge::Published)
+                 ? L"\ubb34\uc5f0\ud56d\uc5d0\uc11c \uc7a5\ubd80\ub97c \uacf5\uac1c\ud588\ub2e4\uc8e0? \uc5ec\uae30\uc11c\ub3c4 \uc57d\uc744 \ub204\uac00 \uac00\uc838\uac14\ub0d0\uba70 \uc904 \uc120 \uc0ac\ub78c\ub4e4\uc774 \uc2f8\uc6cc\uc694. \uc624\ub298 \ub4e4\uc5b4\uc628 \uac74 \uc774 \uafb8\ub7ec\ubbf8 \ud558\ub098\uc608\uc694."
+                 : L"\uc624\ub298 \uc57d \uc218\ub808\uac00 \ub193\uace0 \uac04 \uac74 \uc774 \uafb8\ub7ec\ubbf8 \ud558\ub098\uc608\uc694. \uc7a5\ud130\uc5d4 \uc544\uce68\ubd80\ud130 \uc904\uc774 \uc130\uace0, \ube44\ud0c8\uc9d1\uc5d0\uc11c\ub294 \uc553\ub294 \uc2dd\uad6c\ub97c \ub450\uace0 \ub098\uc62c \uc0ac\ub78c\uc774 \uc5c6\ub300\uc694.",
+             {}});
+        dialogue.pages.push_back(
+            {note ? L"\uafb8\ub7ec\ubbf8\uc5d0 \ubb36\uc778 \ucabd\uc9c0" : GingilKeeperName,
+             L"\uc7a5\ud130\uc5d0\uc11c \ub098\ub204\uba74 \uae30\ub2e4\ub9b0 \uc0ac\ub78c\ub4e4\uc774 \uc624\ub298 \uc57d\uc744 \ubc1b\uc744 \uc218 \uc788\ub2e4. \ube44\ud0c8\uc9d1\uc73c\ub85c \uac00\uc838\uac00\uba74 \uc7a5\ud130\uc5d0 \uc62c \uc218 \uc5c6\ub294 \uc9d1\uc5d0 \uc57d\uc774 \ub2ff\ub294\ub2e4. \ud55c \uacf3\uc5d0 \uc904 \ubaab\ubc16\uc5d0 \uc5c6\ub2e4.",
+             {{L"\uc7a5\ud130\uc758 \uc904 \uc120 \uc0ac\ub78c\ub4e4\uc5d0\uac8c \ub098\ub220 \uc900\ub2e4",
+               -1,
+               DialogueEffect::BringParcelToMarket},
+              {L"\uc7a5\ud130\uc5d0 \ub098\uc624\uc9c0 \ubabb\ud558\ub294 \ube44\ud0c8\uc9d1\uc5d0 \uac00\uc838\uac04\ub2e4",
+               -1,
+               DialogueEffect::BringParcelToHillside},
+              {L"\uafb8\ub7ec\ubbf8\ub97c \ub450\uace0 \uac04\ub2e4", -1, DialogueEffect::None}}});
+    }
+
+    void World::ChooseGingilDelivery(ActorId source, GingilParcel delivery)
+    {
+        if (gingilParcel != GingilParcel::Waiting || (source != gingilParcelSite && source != gingilKeeper))
+        {
+            return;
+        }
+
+        gingilParcel = delivery;
+        RefreshGingilParcel();
+        Event(GingilLocations[size_t(gingilParcel)].report);
+    }
+
+    void World::InspectGingilParcel()
+    {
+        if (gingilParcel == GingilParcel::Waiting)
+        {
+            BeginGingilParcelDialogue(gingilParcelSite);
+            return;
+        }
+        if (gingilParcel == GingilParcel::ToMarket || gingilParcel == GingilParcel::ToHillside)
+        {
+            gingilParcel =
+                gingilParcel == GingilParcel::ToMarket ? GingilParcel::AtMarket : GingilParcel::AtHillside;
+            RefreshGingilParcel();
+            Event(GingilLocations[size_t(gingilParcel)].report);
+        }
+        EndDialogue();
+        dialogue.source = gingilParcelSite;
+        const auto& location = GingilLocations[size_t(gingilParcel)];
+        dialogue.pages.push_back({location.label, location.report, {}});
+    }
+
     Npc* World::NearbyQuestSpeaker()
     {
         if (questStep != MeetMira && questStep != ReportSluice && questStep != HearLedgerAccounts &&
@@ -2941,6 +3072,12 @@ namespace Harbor
             BeginTrailAftermathDialogue(target);
             return;
         }
+        else if (target == gingilKeeper && gingilParcel == GingilParcel::Waiting && CanHearFrom(npc) &&
+                 Distance(npc->WorldPosition(), level.Scene().Get(gingilParcelSite).WorldPosition()) < 6)
+        {
+            BeginGingilParcelDialogue(target);
+            return;
+        }
         else
         {
             BeginDialogue(npc);
@@ -2965,6 +3102,11 @@ namespace Harbor
         if (target == TrailAftermathTarget())
         {
             BeginTrailAftermathDialogue(target);
+            return;
+        }
+        if (target == gingilParcelSite)
+        {
+            InspectGingilParcel();
             return;
         }
         if (target == sites[2])
@@ -3264,6 +3406,11 @@ namespace Harbor
                     lines.push_back(LedgerAccounts[i].journal);
                 }
             }
+        }
+        if (gingilParcel != GingilParcel::Waiting)
+        {
+            lines.push_back(L"\uae34\uae38 \u00b7 \ubcf5\ub840\uc758 \uc57d \uafb8\ub7ec\ubbf8");
+            lines.push_back(GingilLocations[size_t(gingilParcel)].report);
         }
         if (!history.empty())
         {

@@ -63,6 +63,15 @@ namespace Harbor
 
     constexpr int TrailAftermathStepCount = 2;
 
+    enum class GingilParcel
+    {
+        Waiting,
+        ToMarket,
+        ToHillside,
+        AtMarket,
+        AtHillside
+    };
+
     struct Npc : public Actor
     {
         int appearance = 0;
@@ -164,7 +173,9 @@ namespace Harbor
         RecordTrailClue,
         PostTrailNames,
         PostTrailRoute,
-        ContinueTrailAftermath
+        ContinueTrailAftermath,
+        BringParcelToMarket,
+        BringParcelToHillside
     };
 
     struct DialogueChoice
@@ -265,6 +276,11 @@ namespace Harbor
         static const wchar_t* JobLabel(Job job);
         static const wchar_t* ActionLabel(Action action);
 
+        ActorId GingilParcelSite() const
+        {
+            return gingilParcelSite;
+        }
+
         const std::array<ActorId, 10>& LandmarkIds() const
         {
             return sites;
@@ -325,6 +341,9 @@ namespace Harbor
         TrailNotice trailNotice = TrailNotice::None;
         int trailAftermathStep = 0;
         std::array<ActorId, 2> aftermathResidents{};
+        GingilParcel gingilParcel = GingilParcel::Waiting;
+        ActorId gingilParcelSite = InvalidActorId;
+        ActorId gingilKeeper = InvalidActorId;
         int questStep = TakeHideJob;
         std::wstring consequence;
         DialogueState dialogue;
@@ -377,5 +396,9 @@ namespace Harbor
         void ApplyTrailAftermathChoice(ActorId source);
         const wchar_t* TrailResult() const;
         std::wstring ChapterSummary() const;
+        void RefreshGingilParcel();
+        void BeginGingilParcelDialogue(ActorId source);
+        void ChooseGingilDelivery(ActorId source, GingilParcel delivery);
+        void InspectGingilParcel();
     };
 } // namespace Harbor

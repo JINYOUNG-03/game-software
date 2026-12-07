@@ -51,8 +51,9 @@ if ($duplicateMethods) { throw 'Duplicate World method definition.' }
 $saveSource = Get-Content -Raw (Join-Path $sourceCheckRoot 'GameSave.cpp')
 $load = $saveSource.Substring($saveSource.IndexOf('GameSave::Result GameSave::Load('))
 $restoreAt = $load.IndexOf('Restore(state, level, world)')
-foreach ($guard in @('version != 1 && version != SaveVersion', 'PayloadChecksum(payload) != checksum',
-                    'version == 1 || bool(in >> state.trailAftermathStep)', '!decoded', '!aftermathDecoded',
+foreach ($guard in @('version < 1 || version > SaveVersion', 'PayloadChecksum(payload) != checksum',
+                    'version == 1 || bool(in >> state.trailAftermathStep)',
+                    'version < 3 || bool(in >> state.gingilParcel)', '!decoded', '!aftermathDecoded', '!parcelDecoded',
                     '!state.Valid()'))
 {
     if ($load.IndexOf($guard) -lt 0 -or $load.IndexOf($guard) -ge $restoreAt)
@@ -70,7 +71,8 @@ if ($replaceAt -lt 0 -or $saveSource.IndexOf('FlushFileBuffers(file)') -lt 0 -or
 $restore = [regex]::Match($saveSource, '(?s)void GameSave::Restore\(.*?(?=GameSave::Result GameSave::Save)').Value
 foreach ($operation in @('scene.Reset()', 'level.Generate(state.seed)', 'world.Initialize()', 'level.stats = state.stats',
                          'level.DrainFloodedLane()', 'State::Resident::Values(*npc)', 'ids[npc->variant] = npc->Id()',
-                         'world.Transfer(id, actorFor(artifact.owner))', 'world.UpdateQuest()'))
+                         'world.Transfer(id, actorFor(artifact.owner))', 'world.RefreshGingilParcel()',
+                         'world.UpdateQuest()'))
 {
     if (-not $restore.Contains($operation)) { throw "Missing checkpoint restoration: $operation" }
 }
