@@ -340,6 +340,7 @@ namespace Harbor
         size_t trailClues = 0;
         TrailNotice trailNotice = TrailNotice::None;
         int trailAftermathStep = 0;
+        ActorId ledgerAftermathSite = InvalidActorId;
         std::array<ActorId, 2> aftermathResidents{};
         GingilParcel gingilParcel = GingilParcel::Waiting;
         ActorId gingilParcelSite = InvalidActorId;
@@ -400,5 +401,6 @@ namespace Harbor
         void BeginGingilParcelDialogue(ActorId source);
         void ChooseGingilDelivery(ActorId source, GingilParcel delivery);
         void InspectGingilParcel();
+        void RefreshLedgerAftermath();
     };
 } // namespace Harbor

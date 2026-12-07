@@ -72,6 +72,7 @@ $restore = [regex]::Match($saveSource, '(?s)void GameSave::Restore\(.*?(?=GameSa
 foreach ($operation in @('scene.Reset()', 'level.Generate(state.seed)', 'world.Initialize()', 'level.stats = state.stats',
                          'level.DrainFloodedLane()', 'State::Resident::Values(*npc)', 'ids[npc->variant] = npc->Id()',
                          'world.Transfer(id, actorFor(artifact.owner))', 'world.RefreshGingilParcel()',
+                         'world.RefreshLedgerAftermath()',
                          'world.UpdateQuest()'))
 {
     if (-not $restore.Contains($operation)) { throw "Missing checkpoint restoration: $operation" }

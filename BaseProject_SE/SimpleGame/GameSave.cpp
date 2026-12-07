@@ -553,6 +553,7 @@ void GameSave::Restore(const State& state, Level::FirstLevel& level, Harbor::Wor
     {
         barrier.SetBlocksMovement(false);
     }
+    world.RefreshLedgerAftermath();
 
     const auto walkable = [&](const Position& position)
     {

@@ -198,6 +198,42 @@ namespace Harbor
 
         constexpr wchar_t ChapterTitle[] = L"\ubb3c\uae38 \uc544\ub798\uc758 \uc774\ub984\ub4e4";
 
+        struct LedgerAftermathVisit
+        {
+            float x, y;
+            const wchar_t* label;
+            const wchar_t* notice;
+            const wchar_t* haramLine;
+            const wchar_t* directions;
+        };
+
+        constexpr LedgerAftermathVisit LedgerAftermathVisits[] = {
+            {11.5f,
+             16.5f,
+             L"\uc7a5\ud130 \uc99d\uc5b8 \uc790\ub9ac",
+             L"\uc7a5\ud130\uc5d0 \uac00\uc871\ub4e4\uc758 \uc99d\uc5b8\uc744 \ubc1b\uc744 \uc790\ub9ac\uac00 \uc0dd\uacbc\ub2e4. \uc7a5\ubd80\uc5d0 \uc801\ud78c \uc0ac\ub78c\ub4e4\uc758 \uc18c\uc2dd\uc744 \ub9de\ucdb0 \ubcfc \uc218 \uc788\uc9c0\ub9cc, \uc774\ub984\uc774 \ud37c\uc9c4 \ub4a4 \uc774\uacf3\uc5d0 \uc624\uae30\ub97c \uaebc\ub9ac\ub294 \uc0ac\ub78c\ub3c4 \uc788\ub2e4.",
+             L"\ub3c4\uc724\ud55c\ud14c \uc6b0\ub9ac \uc5b4\uba38\ub2c8 \uc774\uc57c\uae30\ub97c \uc804\ud588\uc5b4. \uadf8\ub0a0 \uc218\ub808\ub97c \ubcf8 \uc0ac\ub78c\ud558\uace0 \ub300\uc870\ud574 \ubcf4\ub824\uace0. \uadf8\ub7f0\ub370 \uc9d1\uae4c\uc9c0 \ucc3e\uc544\uc640 \ub530\uc9c0\ub294 \uc0ac\ub78c\ud55c\ud14c\ub294 \ubb50\ub77c\uace0 \ud574\uc57c \ud560\uc9c0 \ubaa8\ub974\uaca0\uc5b4.",
+             L"\uc7a5\ud130 \uac8c\uc2dc\ud310\uc5d0\uc11c \uc67c\ucabd \uc544\ub798\ub85c \uac00\uba74 \uc99d\uc5b8\uc744 \ubaa8\uc73c\ub294 \uc790\ub9ac\uac00 \uc788\ub2e4."},
+            {21.5f,
+             15.5f,
+             L"\ud1b5\uc81c\uc120 \uc606 \uc811\uc218\ucc98",
+             L"\uad00\uccad\uc740 \uae30\ub85d\uc744 \uacf5\uac1c\ud558\uae30 \uc804\uc5d0 \uac00\uc871\uc758 \ub9d0\uc744 \ub530\ub85c \ubc1b\ub294\ub2e4. \uc811\uc218\ud45c\uc5d0\ub294 \ucc28\ub840\ub9cc \uc801\ud600 \uc788\ub2e4. \uac00\uc871\ub4e4\uc740 \uacf5\uac1c\ub41c \uc790\ub9ac\uc5d0\uc11c \uc11c\ub85c\uc758 \ub9d0\uc744 \ub9de\ucdb0 \ubcf4\uae30\ub294 \uc5b4\ub835\ub2e4.",
+             L"\uc774\ub984\uc740 \ucc45\uc5d0\ub9cc \uc801\ub294\ub300. \uc5b4\uba38\ub2c8\uac00 \uc0ac\ub78c\ub4e4 \uc55e\uc5d0 \ub098\uc11c\uc9c0 \uc54a\uc544\ub3c4 \ub3fc\uc11c \ub2e4\ud589\uc774\uc9c0. \uadf8\ub798\ub3c4 \uc6b0\ub9ac \ub9d0\uc774 \uae30\ub85d\uc5d0 \uc81c\ub300\ub85c \ub0a8\uc558\ub294\uc9c0\ub294 \ubcfc \uc218 \uc5c6\ub300.",
+             L"\ubc30\uc218\ub85c \uc785\uad6c\uc758 \uc606\uae38\ub85c \uac00\uba74 \uad00\uccad \uc811\uc218\ucc98\uac00 \uc788\ub2e4."},
+            {29.5f,
+             20.5f,
+             L"\ubd80\ub450 \uc57d\uac12 \uc7a5\ubd80",
+             L"\ubd80\ub450\uc5d0 \uc61b \uc57d\uac12\uc744 \ud655\uc778\ud558\ub77c\ub294 \uae00\uc774 \ubd99\uc5c8\ub2e4. \uc7a5\ud130\uc5d0\uc11c\ub294 \uc7a5\ubd80\uac00 \uacf5\uac1c\ub418\uc9c0 \uc54a\uc558\uc9c0\ub9cc, \ubcf4\uc99d\uc744 \uc130\ub358 \uc9d1\uc5d0\ub294 \uc57d\uac12\uc744 \ub2e4\uc2dc \ubb3c\uc744 \uc218 \uc788\ub2e4\ub294 \ub9d0\uc774 \ub3cc\uace0 \uc788\ub2e4.",
+             L"\uc5b4\uba38\ub2c8 \uc774\ub984\uc740 \uc7a5\ud130\uc5d0 \uc548 \ubd99\uc5c8\uc5b4. \uadf8\ub7f0\ub370 \uc0c1\ud68c\uc5d0\uc11c \uc5f4\ub450 \ud574 \uc804 \ubcf4\uc99d\uc744 \ubb3c\uc73c\ub7ec \uc654\uc5b4. \uadf8\ub54c \uc57d\uc744 \ubc1b\uc740 \uc0ac\ub78c\uc740 \ub530\ub85c \uc788\ub294\ub370, \uc6b0\ub9ac\uac00 \uac1a\uac8c \ub418\ub294 \uac74 \uc544\ub2d0\uae4c.",
+             L"\ud3d0\uc120 \ubd80\ub450 \uc544\ub798\ucabd \uae38\uc5d0\uc11c \uc0c1\ud68c\uc758 \uae00\uc744 \ubcfc \uc218 \uc788\ub2e4."},
+        };
+        static_assert(std::size(LedgerAftermathVisits) == size_t(RecordChoice::Sold));
+
+        const LedgerAftermathVisit& LedgerAftermathFor(RecordChoice choice)
+        {
+            return LedgerAftermathVisits[size_t(choice) - 1];
+        }
+
         struct AftermathBeat
         {
             int resident;
@@ -949,6 +985,13 @@ namespace Harbor
         parcel.drawable = true;
         parcel.shadowWidth = 24;
         RefreshGingilParcel();
+        Landmark& aftermath = level.Scene().Create<Landmark>(worldRoot, "LedgerAftermath", ActorKind::Prop);
+        ledgerAftermathSite = aftermath.Id();
+        aftermath.site = -1;
+        aftermath.drawable = true;
+        aftermath.model = "notice";
+        aftermath.shadowWidth = 30;
+        aftermath.SetVisible(false);
         for (int i = 0; i < 2; ++i)
         {
             Actor& item = level.Scene().Create(worldRoot, i ? "SluiceKey" : "MissingLedger", ActorKind::Prop);
@@ -1261,7 +1304,13 @@ namespace Harbor
         else if (npc.variant < 5)
         {
             // Story destinations are unlocked by player actions, not an elapsed-time schedule.
-            if (!briefed && npc.variant == 0 && hideJob == HideJob::Delivered)
+            if (npc.variant == 4 && returned)
+            {
+                const bool makingRounds = std::fmod(minutes - 360.0, 40.0) < 27.0;
+                set(makingRounds ? Action::Study : Action::Rest,
+                    makingRounds ? level.Scene().Get(ledgerAftermathSite).WorldPosition() : npc.home);
+            }
+            else if (!briefed && npc.variant == 0 && hideJob == HideJob::Delivered)
             {
                 set(Action::Investigate, Site(0));
             }
@@ -2299,9 +2348,12 @@ namespace Harbor
                 return artifact;
             }
         }
-        if (CanInspect(gingilParcelSite))
+        for (ActorId localSite : {gingilParcelSite, ledgerAftermathSite})
         {
-            return gingilParcelSite;
+            if (CanInspect(localSite))
+            {
+                return localSite;
+            }
         }
         for (ActorId site : sites)
         {
@@ -2372,6 +2424,7 @@ namespace Harbor
             return;
         }
         returned = true;
+        RefreshLedgerAftermath();
         level.AwardExperience(120);
         level.stats.coins += 20;
         ReactToPlayer(
@@ -2574,6 +2627,11 @@ namespace Harbor
         {
             dialogue.pages.push_back({speaker, text, {}});
         };
+        if (returned && npc && npc->variant == 4 && CanHearFrom(npc))
+        {
+            add(name, LedgerAftermathFor(recordChoice).haramLine);
+            return;
+        }
         if (trailAftermathStep == TrailAftermathStepCount && CanHearFrom(npc))
         {
             if (trailNotice == TrailNotice::Route && npc->Id() == aftermathResidents[1])
@@ -2951,6 +3009,21 @@ namespace Harbor
                AftermathFor(trailNotice, TrailAftermathStepCount - 1).result;
     }
 
+    void World::RefreshLedgerAftermath()
+    {
+        auto& site = static_cast<Landmark&>(level.Scene().Get(ledgerAftermathSite));
+        if (!returned || recordChoice == RecordChoice::Undecided)
+        {
+            site.SetVisible(false);
+            return;
+        }
+
+        const auto& visit = LedgerAftermathFor(recordChoice);
+        site.SetWorldPosition(Reachable(WorldLayout::Town(visit.x, visit.y)));
+        site.label = visit.label;
+        site.SetVisible(true);
+    }
+
     void World::RefreshGingilParcel()
     {
         auto& parcel = static_cast<Landmark&>(level.Scene().Get(gingilParcelSite));
@@ -3107,6 +3180,14 @@ namespace Harbor
         if (target == gingilParcelSite)
         {
             InspectGingilParcel();
+            return;
+        }
+        if (target == ledgerAftermathSite)
+        {
+            const auto& visit = LedgerAftermathFor(recordChoice);
+            EndDialogue();
+            dialogue.source = target;
+            dialogue.pages.push_back({visit.label, visit.notice, {}});
             return;
         }
         if (target == sites[2])
@@ -3384,6 +3465,9 @@ namespace Harbor
         }
         if (returned)
         {
+            const auto& visit = LedgerAftermathFor(recordChoice);
+            lines.push_back(L"\ubb34\uc5f0\ud56d \u00b7 " + std::wstring(visit.label));
+            lines.push_back(visit.directions);
             lines.push_back(L"\uc218\uc9d1\ud55c \ub2e8\uc11c " + std::to_wstring(trailClues) + L"/" +
                             std::to_wstring(TrailClueCount));
             if (trailAftermathStep < TrailAftermathStepCount)
