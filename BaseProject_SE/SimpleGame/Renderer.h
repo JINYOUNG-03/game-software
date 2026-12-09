@@ -196,7 +196,7 @@ class Renderer
 
     MapLayer m_MiniMap, m_WorldMap;
     std::vector<GLuint> m_FontPages;
-    std::map<wchar_t, Glyph> m_Glyphs;
+    std::map<void*, std::map<wchar_t, Glyph>> m_Glyphs;
     int m_FontX = 1, m_FontY = 1, m_FontRow = 0;
     void QueueInstance(Instance instance, GLuint texture = 0);
     void QueueRect(float x,

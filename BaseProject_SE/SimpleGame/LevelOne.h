@@ -209,6 +209,7 @@ namespace Level
         Terrain PlayerTerrain() const;
         const Tile& At(int x, int y) const;
         void UpdateVisibleChunks();
+        void UpdateVisibleChunks(const Position& camera);
         void DrainFloodedLane();
 
         std::uint64_t MapRevision() const

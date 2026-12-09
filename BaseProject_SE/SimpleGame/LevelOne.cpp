@@ -994,8 +994,13 @@ namespace Level
 
     void FirstLevel::UpdateVisibleChunks()
     {
+        UpdateVisibleChunks(Player().WorldPosition());
+    }
+
+    void FirstLevel::UpdateVisibleChunks(const Position& camera)
+    {
         Perf::Scope scope(Perf::Cpu::ChunkVisibility);
-        Position hero = ToGrid(Player().WorldPosition());
+        const Position center = ToGrid(camera);
         for (int cy = 0; cy < WorldLayout::ChunksPerSide; ++cy)
         {
             for (int cx = 0; cx < WorldLayout::ChunksPerSide; ++cx)
@@ -1006,10 +1011,10 @@ namespace Level
                 float maxX = minX + WorldLayout::ChunkSize;
                 float minY = static_cast<float>(cy * WorldLayout::ChunkSize);
                 float maxY = minY + WorldLayout::ChunkSize;
-                float left = ((minX - maxY) - (hero.x - hero.y)) * HalfTileWidth;
-                float right = ((maxX - minY) - (hero.x - hero.y)) * HalfTileWidth;
-                float top = ((minX + minY) - (hero.x + hero.y)) * HalfTileHeight;
-                float bottom = ((maxX + maxY) - (hero.x + hero.y)) * HalfTileHeight;
+                float left = ((minX - maxY) - (center.x - center.y)) * HalfTileWidth;
+                float right = ((maxX - minY) - (center.x - center.y)) * HalfTileWidth;
+                float top = ((minX + minY) - (center.x + center.y)) * HalfTileHeight;
+                float bottom = ((maxX + maxY) - (center.x + center.y)) * HalfTileHeight;
                 bool visible = right > -900 && left < 900 && bottom > -650 && top < 920;
                 int index = cy * WorldLayout::ChunksPerSide + cx;
                 scene.Get(terrainChunks[index]).SetVisible(visible);

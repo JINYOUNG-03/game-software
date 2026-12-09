@@ -327,10 +327,11 @@ Renderer::Glyph Renderer::CreateGlyph(wchar_t c, void* dcHandle, void* fontHandl
 
 float Renderer::TextAdvance(wchar_t character, void* dc, void* font)
 {
-    auto it = m_Glyphs.find(character);
-    if (it == m_Glyphs.end())
+    auto& glyphs = m_Glyphs[font];
+    auto it = glyphs.find(character);
+    if (it == glyphs.end())
     {
-        it = m_Glyphs.emplace(character, CreateGlyph(character, dc, font)).first;
+        it = glyphs.emplace(character, CreateGlyph(character, dc, font)).first;
     }
     return static_cast<float>(it->second.advance);
 }
@@ -351,12 +352,13 @@ void Renderer::DrawText(
 {
     Perf::Scope scope(Perf::Cpu::Text);
     const float color[] = {r, g, b, alpha};
+    auto& glyphs = m_Glyphs[font];
     for (const wchar_t* c = text; *c; ++c)
     {
-        auto it = m_Glyphs.find(*c);
-        if (it == m_Glyphs.end())
+        auto it = glyphs.find(*c);
+        if (it == glyphs.end())
         {
-            it = m_Glyphs.emplace(*c, CreateGlyph(*c, dc, font)).first;
+            it = glyphs.emplace(*c, CreateGlyph(*c, dc, font)).first;
         }
         const Glyph& glyph = it->second;
         if (glyph.texture && glyph.width)

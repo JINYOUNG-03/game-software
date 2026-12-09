@@ -39,6 +39,18 @@ namespace Audio
         void Play(Cue cue, float pitch = 1);
         void ToggleMute();
         void SetSuspended(bool suspend);
+        void SetVolumes(int musicPercent, int effectsPercent);
+        bool SaveVolumes() const;
+
+        int MusicVolume() const
+        {
+            return musicVolume;
+        }
+
+        int EffectsVolume() const
+        {
+            return effectsVolume;
+        }
 
         bool Muted() const
         {
@@ -63,6 +75,8 @@ namespace Audio
         std::array<IXAudio2SourceVoice*, 6> effects{};
         std::array<std::vector<unsigned char>, static_cast<std::size_t>(Cue::Count)> clips;
         bool comInitialized = false;
+        int musicVolume = 100;
+        int effectsVolume = 100;
         bool muted = false;
         bool suspended = false;
     };

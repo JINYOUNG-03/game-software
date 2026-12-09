@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <string>
 
 namespace Audio
 {
@@ -16,6 +17,18 @@ namespace Audio
         constexpr unsigned SampleRate = 22050;
         constexpr unsigned MaxClipBytes = 8 * 1024 * 1024;
         constexpr float MasterVolume = .8f;
+
+        std::filesystem::path VolumeSettingsPath()
+        {
+            wchar_t directory[32768]{};
+            const DWORD length = GetEnvironmentVariableW(L"LOCALAPPDATA", directory, 32768);
+            if (length == 0 || length >= 32768)
+            {
+                return {};
+            }
+            return std::filesystem::path(directory) / L"Haedong" / L"audio.cfg";
+        }
+
         constexpr std::array<const wchar_t*, static_cast<std::size_t>(Cue::Count)> EffectFiles{
             L"step_road.wav",
             L"step_grass.wav",
@@ -122,6 +135,13 @@ namespace Audio
         {
             return;
         }
+        std::ifstream settings{VolumeSettingsPath()};
+        int savedMusic = 100;
+        int savedEffects = 100;
+        if (settings >> savedMusic >> savedEffects)
+        {
+            SetVolumes(savedMusic, savedEffects);
+        }
         wchar_t executable[32768] = {};
         const DWORD length = GetModuleFileNameW(nullptr, executable, 32768);
         if (!length || length >= 32768)
@@ -179,7 +199,7 @@ namespace Audio
             {
                 break;
             }
-            if (FAILED(voice->Start()))
+            if (FAILED(voice->SetVolume(effectsVolume * .01f)) || FAILED(voice->Start()))
             {
                 voice->DestroyVoice();
                 voice = nullptr;
@@ -241,8 +261,8 @@ namespace Audio
 
     void Mixer::Update(float dt, bool atHarbor, bool worldPaused)
     {
-        const float ambience = worldPaused ? .20f : .53f;
-        music.FadeTo(worldPaused ? .32f : .47f, dt * .75f);
+        const float ambience = (worldPaused ? .20f : .53f) * effectsVolume * .01f;
+        music.FadeTo((worldPaused ? .32f : .47f) * musicVolume * .01f, dt * .75f);
         harbor.FadeTo(atHarbor ? ambience : 0, dt * .33f);
         countryside.FadeTo(atHarbor ? 0 : ambience, dt * .33f);
     }
@@ -250,7 +270,7 @@ namespace Audio
     void Mixer::Play(Cue cue, float pitch)
     {
         const auto& samples = clips[static_cast<std::size_t>(cue)];
-        if (muted || suspended || samples.empty())
+        if (muted || suspended || effectsVolume == 0 || samples.empty())
         {
             return;
         }
@@ -269,6 +289,47 @@ namespace Audio
                 return;
             }
         }
+    }
+
+    void Mixer::SetVolumes(int musicPercent, int effectsPercent)
+    {
+        musicVolume = std::clamp(musicPercent, 0, 100);
+        effectsVolume = std::clamp(effectsPercent, 0, 100);
+        for (auto* voice : effects)
+        {
+            if (voice)
+            {
+                voice->SetVolume(effectsVolume * .01f);
+            }
+        }
+    }
+
+    bool Mixer::SaveVolumes() const
+    {
+        const auto path = VolumeSettingsPath();
+        if (path.empty())
+        {
+            return false;
+        }
+        std::error_code error;
+        std::filesystem::create_directories(path.parent_path(), error);
+        if (error)
+        {
+            std::cerr << "[audio] settings_directory_failed\n";
+            return false;
+        }
+        auto temporary = path;
+        temporary += L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";
+        std::ofstream output(temporary, std::ios::trunc);
+        output << musicVolume << ' ' << effectsVolume << '\n';
+        output.close();
+        if (!output || !MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING))
+        {
+            std::cerr << "[audio] settings_write_failed\n";
+            DeleteFileW(temporary.c_str());
+            return false;
+        }
+        return true;
     }
 
     void Mixer::ToggleMute()

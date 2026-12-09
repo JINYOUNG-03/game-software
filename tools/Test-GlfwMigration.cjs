@@ -142,12 +142,34 @@ const close = game.slice(game.indexOf("void Close()"), game.indexOf("int main()"
 assert(close.indexOf("delete renderer") < close.indexOf("glfwDestroyWindow"));
 assert(close.indexOf("Profiler::Get().Shutdown()") < close.indexOf("glfwDestroyWindow"));
 assert(close.indexOf("koreanFont.Shutdown()") < close.indexOf("glfwDestroyWindow"));
+const titleInput = game.slice(game.indexOf("void UpdateTitle("), game.indexOf("void ReadDialogueClick("));
+const titleKeys = game.slice(game.indexOf("void WindowKey("), game.indexOf("void WindowMouse("));
+const scene = game.slice(game.indexOf("void RenderScene()"), game.indexOf("void KeyDown("));
+const checkpoint = game.slice(game.indexOf("void UpdateCheckpoint("), game.indexOf("void SetTitleVolume("));
+assert(mouse.includes("titleClick = std::array{logicalX, logicalY}"));
+assert(titleKeys.includes("titleConfirmPressed = true") && titleKeys.includes("titleVolumePressed = -1"));
+assert.match(titleInput, /case TitleMenuItem::NewGame:\s+titleVisible = false;/);
+assert.match(titleInput, /case TitleMenuItem::Continue:\s+UpdateCheckpoint\(CheckpointRequest::Load\);/);
+assert.match(titleInput, /case TitleMenuItem::Settings:\s+titleSettings = true;/);
+assert.match(titleInput, /case TitleMenuItem::Exit:\s+glfwSetWindowShouldClose\(gameWindow, GLFW_TRUE\);/);
+assert.match(checkpoint, /case GameSave::Result::Success:[\s\S]*?titleVisible = false;/);
+assert.match(game, /if \(titleVisible\)\s*\{\s*UpdateTitle\(dt\);\s*return;/);
+assert.match(game, /if \(part == UiPart::Title\)\s*\{\s*DrawTitleScreen\(\);/);
+assert.match(scene, /titleVisible && actor.Kind\(\) != ActorKind::Terrain && actor.Kind\(\) != ActorKind::Prop/);
+for (const effect of ["Flame", "Smoke", "HarborMist", "WarmLight"])
+    assert(scene.includes("effect != ActorEffect::" + effect), "Title scenery effect allowlist");
+const audio = cpp("GameAudio.cpp");
+assert.match(audio, /music\.FadeTo\([^;]*musicVolume/);
+assert.match(audio, /ambience = [^;]*effectsVolume/);
+assert(audio.includes("voice->SetVolume(effectsVolume * .01f)"));
+assert(audio.includes("SetVolumes(savedMusic, savedEffects)") && audio.includes("MOVEFILE_REPLACE_EXISTING"));
+assert(close.includes("gameAudio.SaveVolumes()") && close.includes("titleFont.Shutdown()"));
 for (const contract of ["CreateCompatibleDC(nullptr)", 'L"Malgun Gothic"', "ANTIALIASED_QUALITY",
                         "SupportsHangul", "GetGlyphIndicesW", "AddFontResourceExW", "FR_PRIVATE",
                         "RemoveFontResourceExW", "DeleteDC", "NanumGothic-Regular.ttf"])
     assert(nativeFont.includes(contract), contract);
 assert(cpp("RendererBatch.cpp").includes("GetGlyphOutlineW"));
-assert(cpp("RendererBatch.cpp").includes("m_Glyphs.find"));
+assert(cpp("RendererBatch.cpp").includes("m_Glyphs[font]"));
 const glfwHeader = read("third_party/glfw/include/GLFW/glfw3.h");
 const key = name => Number(glfwHeader.match(new RegExp("#define\\s+GLFW_KEY_" + name + "\\s+(\\d+)"))[1]);
 assert.equal(key("A"), 65);

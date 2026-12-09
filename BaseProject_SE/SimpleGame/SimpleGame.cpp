@@ -4,6 +4,7 @@
 #endif
 #include <Windows.h>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <chrono>
 #include <iostream>
@@ -39,6 +40,29 @@ namespace
     constexpr float TileHeight = 48;
     constexpr float NpcNameDistance = 2.5f;
     constexpr int UiFontHeight = 15;
+    constexpr int TitleFontHeight = 66;
+    constexpr wchar_t GameTitle[] = L"\uccad\ud608\uc758 \uae38";
+    constexpr float TitleLeft = 96;
+    constexpr float TitleMenuWidth = 308;
+    constexpr float TitleMenuTop = 342;
+    constexpr float TitleButtonHeight = 48;
+    constexpr float TitleButtonStride = 60;
+    constexpr float VolumeTop = 365;
+    constexpr float VolumeStride = 76;
+    constexpr float VolumeTrackLeft = TitleLeft + 13;
+    constexpr float VolumeTrackWidth = TitleMenuWidth - 26;
+    constexpr float SettingsBackTop = 548;
+    enum class TitleMenuItem
+    {
+        NewGame,
+        Continue,
+        Settings,
+        Exit,
+        Count
+    };
+
+    constexpr std::array<const wchar_t*, size_t(TitleMenuItem::Count)> TitleMenuLabels = {
+        L"\uc0c8\ub85c \ud558\uae30", L"\uc774\uc5b4\ud558\uae30", L"\uc124\uc815", L"\ub098\uac00\uae30"};
     constexpr float TextLineHeight = 21;
     constexpr size_t DialogueChoiceLimit = 3;
     constexpr float DialogueRowLeft = 28;
@@ -91,7 +115,8 @@ namespace
         Dialogue,
         Trade,
         WorldMap,
-        Checkpoint
+        Checkpoint,
+        Title
     };
     ActorId promptId = InvalidActorId;
     ActorId questMarkerId = InvalidActorId;
@@ -105,6 +130,7 @@ namespace
     Renderer* renderer = nullptr;
     GLFWwindow* gameWindow = nullptr;
     KoreanFont koreanFont;
+    KoreanFont titleFont;
     Level::FirstLevel firstLevel;
     Harbor::World harbor(firstLevel);
     Vec3 renderCamera;
@@ -189,6 +215,16 @@ namespace
     bool helpPressed = false;
     bool continueHelpPressed = false;
     bool introVisible = true;
+    bool titleVisible = true;
+    bool titleSettings = false;
+    bool volumesChanged = false;
+    float titleElapsed = 0;
+    int titleSelection = 0;
+    int titleMovePressed = 0;
+    int titleVolumePressed = 0;
+    bool titleConfirmPressed = false;
+    bool titleBackPressed = false;
+    std::optional<std::array<float, 2>> titleClick;
     int introPage = 0;
     bool skipIntroPressed = false;
     bool dialogueNextPressed = false;
@@ -250,6 +286,10 @@ namespace
         }
         fontDC = static_cast<HDC>(koreanFont.Context());
         fontHandle = static_cast<HFONT>(koreanFont.Handle());
+        if (!titleFont.Initialize(TitleFontHeight))
+        {
+            std::cerr << "[font] title_font_unavailable\n";
+        }
         return true;
     }
 
@@ -386,7 +426,8 @@ namespace
                             UiPart::Dialogue,
                             UiPart::Trade,
                             UiPart::WorldMap,
-                            UiPart::Checkpoint})
+                            UiPart::Checkpoint,
+                            UiPart::Title})
         {
             Actor& ui = scene.Create(firstLevel.OverlayRoot(), "UIPanel", ActorKind::UI);
             ui.variant = int(part);
@@ -1406,6 +1447,118 @@ namespace
         }
     }
 
+    void DrawTitleButton(float top, const wchar_t* label, bool selected)
+    {
+        const float centerX = TitleLeft + TitleMenuWidth * .5f;
+        const float centerY = top + TitleButtonHeight * .5f;
+        renderer->DrawSolidRect(centerX,
+                                centerY,
+                                TitleMenuWidth,
+                                TitleButtonHeight,
+                                selected ? .49f : .25f,
+                                selected ? .39f : .27f,
+                                .20f,
+                                1);
+        renderer->DrawSolidRect(centerX,
+                                centerY,
+                                TitleMenuWidth - 2,
+                                TitleButtonHeight - 2,
+                                selected ? .145f : .052f,
+                                selected ? .134f : .069f,
+                                .073f,
+                                .98f);
+        if (selected)
+        {
+            renderer->DrawSolidRect(TitleLeft + 2, centerY, 4, TitleButtonHeight, .77f, .60f, .32f, 1);
+        }
+        DrawText(TitleLeft + 18, top + 30, label, selected ? .99f : .83f, .85f, .67f);
+    }
+
+    void DrawTitleScreen()
+    {
+        renderer->SetMaterial(0);
+        renderer->DrawSolidRect(640, 400, 1280, 800, .015f, .028f, .047f, .30f);
+        renderer->DrawSolidRect(200, 400, 400, 800, .021f, .031f, .039f, .91f);
+        for (int i = 0; i < 16; ++i)
+        {
+            const float blend = 1 - (float(i) + .5f) / 16;
+            renderer->DrawSolidRect(
+                411 + 22 * float(i), 400, 22, 800, .021f, .031f, .039f, .91f * blend * blend);
+        }
+        renderer->DrawSolidRect(640, 22, 1280, 44, .016f, .022f, .028f, .87f);
+        renderer->DrawSolidRect(640, 778, 1280, 44, .016f, .022f, .028f, .87f);
+        renderer->DrawSolidRect(640, 44, 1280, 1, .54f, .46f, .31f, .35f);
+        renderer->DrawSolidRect(640, 756, 1280, 1, .54f, .46f, .31f, .35f);
+        DrawText(TitleLeft, 158, L"\ud574\ub3d9\uad6d \u00b7 \ubb34\uc5f0\ud56d", .72f, .69f, .54f);
+        if (titleFont.Handle())
+        {
+            renderer->DrawText(
+                TitleLeft, 239, GameTitle, .98f, .90f, .72f, titleFont.Context(), titleFont.Handle(), 1);
+        }
+        else
+        {
+            DrawText(TitleLeft, 219, GameTitle, .98f, .90f, .72f);
+        }
+        renderer->DrawSolidRect(TitleLeft + 154, 277, 308, 1, .59f, .47f, .29f, .84f);
+
+        if (titleSettings)
+        {
+            DrawText(TitleLeft, 323, L"\uc18c\ub9ac \uc124\uc815", .97f, .87f, .68f);
+            const std::array values{gameAudio.MusicVolume(), gameAudio.EffectsVolume()};
+            const wchar_t* labels[] = {L"\uc74c\uc545 \ubcfc\ub968", L"\ud6a8\uacfc\uc74c \ubcfc\ub968"};
+            for (int i = 0; i < int(values.size()); ++i)
+            {
+                const float y = VolumeTop + float(i) * VolumeStride;
+                const float fill = VolumeTrackWidth * float(values[size_t(i)]) / 100;
+                const bool selected = i == titleSelection;
+                const auto number = std::to_wstring(values[size_t(i)]) + L"%";
+                DrawText(TitleLeft, y + 13, labels[i], selected ? 1.0f : .83f, .88f, .71f);
+                DrawText(TitleLeft + TitleMenuWidth - renderer->TextWidth(number.c_str(), fontDC, fontHandle),
+                         y + 13,
+                         number.c_str(),
+                         .88f,
+                         .81f,
+                         .64f);
+                renderer->DrawSolidRect(VolumeTrackLeft + VolumeTrackWidth * .5f,
+                                        y + 38,
+                                        VolumeTrackWidth,
+                                        4,
+                                        .29f,
+                                        .29f,
+                                        .25f,
+                                        1);
+                if (fill > 0)
+                {
+                    renderer->DrawSolidRect(
+                        VolumeTrackLeft + fill * .5f, y + 38, fill, 4, .71f, .56f, .33f, 1);
+                }
+                renderer->DrawSolidDiamond(
+                    VolumeTrackLeft + fill, y + 38, 11, 17, selected ? 1.0f : .76f, .75f, .45f, 1);
+            }
+            DrawTitleButton(SettingsBackTop, L"\ub3cc\uc544\uac00\uae30", titleSelection == 2);
+            DrawText(TitleLeft,
+                     634,
+                     L"\u2190 / \u2192 \ubcfc\ub968 \uc870\uc808 \u00b7 ESC \ub3cc\uc544\uac00\uae30",
+                     .72f,
+                     .76f,
+                     .72f);
+        }
+        else
+        {
+            for (int i = 0; i < int(TitleMenuLabels.size()); ++i)
+            {
+                DrawTitleButton(TitleMenuTop + float(i) * TitleButtonStride,
+                                TitleMenuLabels[size_t(i)],
+                                i == titleSelection);
+            }
+            DrawWrapped(TitleLeft, 618, checkpointNotice, TitleMenuWidth + 15, 2);
+        }
+        if (gameAudio.Muted())
+        {
+            DrawText(TitleLeft, 784, L"F8 \u00b7 \uc804\uccb4 \uc74c\uc18c\uac70 \uc911", .82f, .73f, .55f);
+        }
+    }
+
     void DrawStoryIntro()
     {
         const wchar_t* titles[] = {L"\uc81c1\uc77c \uc0c8\ubcbd \u00b7 \ubb34\uc5f0\ud56d",
@@ -2366,9 +2519,9 @@ namespace
         Perf::Scope scope(Perf::Cpu::RenderUI);
         renderer->SetSurfaceData({{0, 0, -1, 0}});
         worldLabelBounds.clear();
-        const Npc* focusedNpc = harbor.Nearest(NpcNameDistance);
+        const Npc* focusedNpc = titleVisible ? nullptr : harbor.Nearest(NpcNameDistance);
         const ActorId focusedNpcId = focusedNpc ? focusedNpc->Id() : InvalidActorId;
-        if (const Actor* marker = firstLevel.Scene().Find(questMarkerId))
+        if (const Actor* marker = firstLevel.Scene().Find(questMarkerId); !titleVisible && marker)
         {
             if (marker->IsVisible())
             {
@@ -2391,6 +2544,14 @@ namespace
             [&](const Actor& actor)
             {
                 UiPart part = UiPart(actor.variant);
+                if (titleVisible)
+                {
+                    if (part == UiPart::Title)
+                    {
+                        DrawTitleScreen();
+                    }
+                    return;
+                }
                 if (part == UiPart::QuestMarker)
                 {
                     if (paused || helpVisible || harbor.Conversation().Active() ||
@@ -2590,6 +2751,9 @@ namespace
         interactionPressed = potionPressed = tradePressed = sitePressed = revealPressed = false;
         dodgeInput.reset();
         queuedDodge.reset();
+        titleClick.reset();
+        titleMovePressed = titleVolumePressed = 0;
+        titleConfirmPressed = titleBackPressed = false;
         dialogueClickPressed = false;
         dialoguePreviousPressed = false;
         journalTogglePressed = false;
@@ -2612,7 +2776,7 @@ namespace
     bool WorldPaused()
     {
         return journalPanel || paused || helpVisible || statsPanel || harbor.Conversation().Active() ||
-               harbor.Trading().Active() || worldMap || loadConfirmation;
+               harbor.Trading().Active() || worldMap || loadConfirmation || titleVisible;
     }
 
     void UsePotion()
@@ -2819,6 +2983,7 @@ namespace
             if (!saving)
             {
                 loadConfirmation = false;
+                titleVisible = false;
                 InitializeSceneActors();
                 paused = helpVisible = introVisible = journalPanel = statsPanel = false;
                 worldMap = false;
@@ -2853,6 +3018,114 @@ namespace
             firstLevel.messageTime = 5;
         }
         ClearGameplayInput();
+    }
+
+    void SetTitleVolume(int channel, int value)
+    {
+        const int music = gameAudio.MusicVolume();
+        const int effects = gameAudio.EffectsVolume();
+        value = std::clamp(value, 0, 100);
+        if (value == (channel == 0 ? music : effects))
+        {
+            return;
+        }
+        gameAudio.SetVolumes(channel == 0 ? value : music, channel == 1 ? value : effects);
+        volumesChanged = true;
+        if (channel == 1)
+        {
+            gameAudio.Play(Audio::Cue::Dialogue);
+        }
+    }
+
+    void LeaveTitleSettings()
+    {
+        if (volumesChanged && gameAudio.SaveVolumes())
+        {
+            volumesChanged = false;
+        }
+        titleSettings = false;
+        titleSelection = int(TitleMenuItem::Settings);
+        ClearGameplayInput();
+    }
+
+    void UpdateTitle(float dt)
+    {
+        titleElapsed += dt;
+        const auto click = std::exchange(titleClick, std::nullopt);
+        const int move = std::exchange(titleMovePressed, 0);
+        const int adjust = std::exchange(titleVolumePressed, 0);
+        bool activate = std::exchange(titleConfirmPressed, false);
+        const bool back = std::exchange(titleBackPressed, false);
+        const int count = titleSettings ? 3 : int(TitleMenuItem::Count);
+        titleSelection = (titleSelection + move + count) % count;
+        if (click && (*click)[0] >= TitleLeft && (*click)[0] < TitleLeft + TitleMenuWidth)
+        {
+            const float y = (*click)[1];
+            const float first = titleSettings ? SettingsBackTop : TitleMenuTop;
+            for (int i = 0; i < (titleSettings ? 1 : count); ++i)
+            {
+                const float top = first + float(i) * TitleButtonStride;
+                if (y >= top && y < top + TitleButtonHeight)
+                {
+                    titleSelection = titleSettings ? 2 : i;
+                    activate = true;
+                    break;
+                }
+            }
+            if (titleSettings)
+            {
+                for (int i = 0; i < 2; ++i)
+                {
+                    const float top = VolumeTop + float(i) * VolumeStride;
+                    if (y >= top + 20 && y < top + 60)
+                    {
+                        titleSelection = i;
+                        const float position = ((*click)[0] - VolumeTrackLeft) / VolumeTrackWidth;
+                        SetTitleVolume(i, int(std::lround(position * 100)));
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (titleSettings)
+        {
+            if (back || (activate && titleSelection == 2))
+            {
+                LeaveTitleSettings();
+            }
+            else if (adjust && titleSelection < 2)
+            {
+                const int current = titleSelection == 0 ? gameAudio.MusicVolume() : gameAudio.EffectsVolume();
+                SetTitleVolume(titleSelection, current + adjust * 5);
+            }
+            return;
+        }
+        if (!activate)
+        {
+            return;
+        }
+        switch (TitleMenuItem(titleSelection))
+        {
+        case TitleMenuItem::NewGame:
+            titleVisible = false;
+            checkpointNotice.clear();
+            ClearGameplayInput();
+            break;
+        case TitleMenuItem::Continue:
+            UpdateCheckpoint(CheckpointRequest::Load);
+            break;
+        case TitleMenuItem::Settings:
+            titleSettings = true;
+            titleSelection = 0;
+            ClearGameplayInput();
+            break;
+        case TitleMenuItem::Exit:
+            glfwSetWindowShouldClose(gameWindow, GLFW_TRUE);
+            break;
+        case TitleMenuItem::Count:
+            break;
+        }
     }
 
     void ReadDialogueClick()
@@ -2913,6 +3186,11 @@ namespace
         if (WorldPaused())
         {
             queuedDodge.reset();
+        }
+        if (titleVisible)
+        {
+            UpdateTitle(dt);
+            return;
         }
         if (checkpointRequest != CheckpointRequest::None)
         {
@@ -3203,23 +3481,41 @@ void RenderScene()
     {
         gameAudio.Play(Audio::Cue::Dialogue);
     }
-    UpdateNavigationRoute((std::min)(dt, .05f));
+    if (!titleVisible)
+    {
+        UpdateNavigationRoute((std::min)(dt, .05f));
+    }
     const Vec3 player = PlayerPosition();
     gameAudio.Update((std::min)(dt, .05f), WorldLayout::VillageAt(player) == 0, WorldPaused());
     Vec3 camera = player;
-    if (!WorldPaused())
+    if (titleVisible)
+    {
+        camera = WorldLayout::Town(29.0f, 24.0f);
+        camera.y += .28f * std::sin(titleElapsed * .17f);
+    }
+    else if (!WorldPaused())
     {
         const Vec3 kick = firstLevel.HitCameraOffset();
         camera.x += kick.x;
         camera.y += kick.y;
     }
     renderCamera = camera;
-    firstLevel.UpdateVisibleChunks();
+    firstLevel.UpdateVisibleChunks(titleVisible ? camera : player);
     profiler.SetSceneState(
         firstLevel.seed, player.x, player.y, (std::min)(dt, .05f), WorldPaused(), outputWidth, outputHeight);
     firstLevel.Scene().PrepareFrame(
         [&](const Actor& actor)
         {
+            if (titleVisible && actor.Kind() != ActorKind::Terrain && actor.Kind() != ActorKind::Prop)
+            {
+                const auto effect = ActorEffect(actor.variant);
+                if (actor.Kind() != ActorKind::Effect ||
+                    (effect != ActorEffect::Flame && effect != ActorEffect::Smoke &&
+                     effect != ActorEffect::HarborMist && effect != ActorEffect::WarmLight))
+                {
+                    return false;
+                }
+            }
             auto p = actor.WorldPosition();
             float x = ScreenWidth * .5f + ((p.x - p.y) - (camera.x - camera.y)) * TileWidth * .5f;
             float y = ScreenHeight * .52f + ((p.x + p.y) - (camera.x + camera.y)) * TileHeight * .5f - p.z;
@@ -3228,12 +3524,13 @@ void RenderScene()
     renderer->SetWorldCamera(camera.x, camera.y);
     UpdateWorldLights();
     profiler.GpuMark("render_begin");
-    renderer->SetTime(elapsed);
+    const float sceneTime = titleVisible ? titleElapsed + 10.0f : elapsed;
+    renderer->SetTime(sceneTime);
     renderer->BeginFrame(.075f, .12f, .14f, 1);
     RenderWorldPass(ScenePass::Ground);
     RenderWorldPass(ScenePass::World);
     RenderWorldPass(ScenePass::Effects);
-    renderer->EndWorld(elapsed);
+    renderer->EndWorld(sceneTime);
     RenderOverlay();
     {
         Perf::Scope swap(Perf::Cpu::Swap);
@@ -3523,6 +3820,49 @@ void WindowKey(GLFWwindow*, int key, int, int action, int)
         }
         return;
     }
+    if (titleVisible)
+    {
+        if (action != GLFW_PRESS)
+        {
+            return;
+        }
+        switch (key)
+        {
+        case GLFW_KEY_UP:
+        case GLFW_KEY_W:
+            titleMovePressed = -1;
+            break;
+        case GLFW_KEY_DOWN:
+        case GLFW_KEY_S:
+            titleMovePressed = 1;
+            break;
+        case GLFW_KEY_LEFT:
+        case GLFW_KEY_A:
+            titleVolumePressed = -1;
+            break;
+        case GLFW_KEY_RIGHT:
+        case GLFW_KEY_D:
+            titleVolumePressed = 1;
+            break;
+        case GLFW_KEY_ENTER:
+        case GLFW_KEY_KP_ENTER:
+            titleConfirmPressed = true;
+            break;
+        case GLFW_KEY_ESCAPE:
+            titleBackPressed = true;
+            break;
+        case GLFW_KEY_F9:
+            if (!titleSettings)
+            {
+                titleSelection = int(TitleMenuItem::Continue);
+                titleConfirmPressed = true;
+            }
+            break;
+        default:
+            break;
+        }
+        return;
+    }
     if (key == GLFW_KEY_LEFT && harbor.Conversation().Active())
     {
         if (action == GLFW_PRESS)
@@ -3574,7 +3914,7 @@ void WindowMouse(GLFWwindow* window, int button, int action, int)
     const bool trading = harbor.Trading().Active();
     const bool inDialogue = harbor.Conversation().Active();
     if (loadConfirmation || button != GLFW_MOUSE_BUTTON_LEFT || action != GLFW_PRESS ||
-        (!inDialogue && !worldMap && !trading && !statsPanel))
+        (!titleVisible && !inDialogue && !worldMap && !trading && !statsPanel))
     {
         return;
     }
@@ -3596,7 +3936,11 @@ void WindowMouse(GLFWwindow* window, int button, int action, int)
 
     const float logicalX = float(localX * ScreenWidth / viewport.width);
     const float logicalY = float(localY * ScreenHeight / viewport.height);
-    if (inDialogue)
+    if (titleVisible)
+    {
+        titleClick = std::array{logicalX, logicalY};
+    }
+    else if (inDialogue)
     {
         dialogueClickX = logicalX;
         dialogueClickY = logicalY;
@@ -3644,10 +3988,15 @@ void Close()
         glfwMakeContextCurrent(gameWindow);
     }
     worldMonitor.Stop();
+    if (volumesChanged)
+    {
+        gameAudio.SaveVolumes();
+    }
     gameAudio.Shutdown();
     Perf::Profiler::Get().Shutdown();
     delete renderer;
     renderer = nullptr;
+    titleFont.Shutdown();
     koreanFont.Shutdown();
     fontDC = nullptr;
     fontHandle = nullptr;
@@ -3681,11 +4030,8 @@ int main()
         glfwWindowHint(GLFW_SAMPLES, 0);
         glfwWindowHint(GLFW_SRGB_CAPABLE, GLFW_FALSE);
         glfwWindowHint(GLFW_SCALE_TO_MONITOR, GLFW_FALSE);
-        gameWindow = glfwCreateWindow(ScreenWidth,
-                                      ScreenHeight,
-                                      u8"\ubb34\uc5f0\ud56d \u00b7 \uc0b4\uc544 \uc788\ub294 \ud56d\uad6c",
-                                      nullptr,
-                                      nullptr);
+        gameWindow =
+            glfwCreateWindow(ScreenWidth, ScreenHeight, u8"\uccad\ud608\uc758 \uae38", nullptr, nullptr);
         if (!gameWindow)
         {
             Close();
