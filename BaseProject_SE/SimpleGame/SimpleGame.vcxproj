@@ -261,6 +261,7 @@
   </ImportGroup>
   <Target Name="CopyResourceSprites" AfterTargets="Build">
     <ItemGroup>
+      <ResourceSprites Include="$(ProjectDir)..\..\resource\Title\muyeon_harbor.png" />
       <ResourceSprites Include="$(ProjectDir)..\..\resource\haedong_runtime\world_atlas.png;$(ProjectDir)..\..\resource\haedong_runtime\world_sprites.bin" />
     </ItemGroup>
     <Error Condition="!Exists('%(ResourceSprites.Identity)')" Text="Missing resource atlas. Run node tools/Compile-ResourceSprites.cjs from the repository root." />
@@ -270,6 +271,7 @@
   <ItemGroup>
     <None Include="..\..\resource\haedong_runtime\world_atlas.png" />
     <None Include="..\..\resource\haedong_runtime\world_sprites.bin" />
+    <None Include="..\..\resource\Title\muyeon_harbor.png" />
     <None Include="..\..\resource\haedong_runtime\import_report.json" />
     <None Include="..\..\tools\Compile-ResourceSprites.cjs" />
   </ItemGroup>

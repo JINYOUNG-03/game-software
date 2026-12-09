@@ -59,7 +59,108 @@ namespace
         }
         return crc ^ 0xffffffffu;
     }
+
+    bool UploadPng(std::vector<unsigned char>& png, UINT expectedWidth, UINT expectedHeight, GLuint& texture)
+    {
+        ComSession session;
+        if (FAILED(session.result) && session.result != RPC_E_CHANGED_MODE)
+        {
+            return false;
+        }
+        using Microsoft::WRL::ComPtr;
+        ComPtr<IWICImagingFactory> factory;
+        ComPtr<IWICStream> stream;
+        ComPtr<IWICBitmapDecoder> decoder;
+        ComPtr<IWICBitmapFrameDecode> frame;
+        ComPtr<IWICFormatConverter> converter;
+        UINT width = 0, height = 0;
+        if (FAILED(CoCreateInstance(CLSID_WICImagingFactory,
+                                    nullptr,
+                                    CLSCTX_INPROC_SERVER,
+                                    IID_PPV_ARGS(factory.GetAddressOf()))) ||
+            FAILED(factory->CreateStream(stream.GetAddressOf())) ||
+            FAILED(stream->InitializeFromMemory(png.data(), DWORD(png.size()))) ||
+            FAILED(factory->CreateDecoderFromStream(
+                stream.Get(), nullptr, WICDecodeMetadataCacheOnLoad, decoder.GetAddressOf())) ||
+            FAILED(decoder->GetFrame(0, frame.GetAddressOf())) || FAILED(frame->GetSize(&width, &height)) ||
+            !width || !height || width > 8192 || height > 8192 ||
+            std::uint64_t(width) * height > 16 * 1024 * 1024 ||
+            (expectedWidth && (width != expectedWidth || height != expectedHeight)) ||
+            FAILED(factory->CreateFormatConverter(converter.GetAddressOf())) ||
+            FAILED(converter->Initialize(frame.Get(),
+                                         GUID_WICPixelFormat32bppRGBA,
+                                         WICBitmapDitherTypeNone,
+                                         nullptr,
+                                         0,
+                                         WICBitmapPaletteTypeCustom)))
+        {
+            return false;
+        }
+        std::vector<unsigned char> pixels(size_t(width) * height * 4);
+        if (FAILED(converter->CopyPixels(nullptr, width * 4, UINT(pixels.size()), pixels.data())))
+        {
+            return false;
+        }
+        GLint maximum = 0, previousTexture = 0, alignment = 0;
+        glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maximum);
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &previousTexture);
+        glGetIntegerv(GL_UNPACK_ALIGNMENT, &alignment);
+        if (width > std::uint32_t(maximum) || height > std::uint32_t(maximum))
+        {
+            return false;
+        }
+        glGenTextures(1, &texture);
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTexImage2D(GL_TEXTURE_2D,
+                     0,
+                     GL_RGBA8,
+                     GLsizei(width),
+                     GLsizei(height),
+                     0,
+                     GL_RGBA,
+                     GL_UNSIGNED_BYTE,
+                     pixels.data());
+        GLint uploadedWidth = 0;
+        glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &uploadedWidth);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, alignment);
+        glBindTexture(GL_TEXTURE_2D, GLuint(previousTexture));
+        if (uploadedWidth != GLint(width))
+        {
+            glDeleteTextures(1, &texture);
+            return false;
+        }
+        Perf::Count(Perf::Counter::UploadCalls);
+        Perf::Count(Perf::Counter::UploadBytes, pixels.size());
+        return true;
+    }
 } // namespace
+
+bool Renderer::LoadTitleArtwork(const std::wstring& path)
+{
+    Perf::Scope scope(Perf::Cpu::ResourceLoad);
+    std::vector<unsigned char> png;
+    GLuint texture = 0;
+    if (!ReadBytes(path, 16 * 1024 * 1024, png) || !UploadPng(png, 0, 0, texture))
+    {
+        return false;
+    }
+    Flush();
+    glDeleteTextures(1, &m_TitleArtwork);
+    m_TitleArtwork = texture;
+    return true;
+}
+
+void Renderer::DrawTitleArtwork()
+{
+    const float color[] = {1, 1, 1, 1};
+    QueueRect(
+        m_TargetWidth * .5f, m_TargetHeight * .5f, m_TargetWidth, m_TargetHeight, color, 30, m_TitleArtwork);
+}
 
 bool Renderer::LoadResourceSprites(const std::wstring& directory)
 {
@@ -132,82 +233,16 @@ bool Renderer::LoadResourceSprites(const std::wstring& directory)
         return false;
     }
 
-    ComSession session;
-    if (FAILED(session.result) && session.result != RPC_E_CHANGED_MODE)
-    {
-        return false;
-    }
-    using Microsoft::WRL::ComPtr;
-    ComPtr<IWICImagingFactory> factory;
-    ComPtr<IWICStream> stream;
-    ComPtr<IWICBitmapDecoder> decoder;
-    ComPtr<IWICBitmapFrameDecode> frame;
-    ComPtr<IWICFormatConverter> converter;
-    UINT decodedWidth = 0, decodedHeight = 0;
-    if (FAILED(CoCreateInstance(
-            CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(factory.GetAddressOf()))) ||
-        FAILED(factory->CreateStream(stream.GetAddressOf())) ||
-        FAILED(stream->InitializeFromMemory(png.data(), DWORD(png.size()))) ||
-        FAILED(factory->CreateDecoderFromStream(
-            stream.Get(), nullptr, WICDecodeMetadataCacheOnLoad, decoder.GetAddressOf())) ||
-        FAILED(decoder->GetFrame(0, frame.GetAddressOf())) ||
-        FAILED(frame->GetSize(&decodedWidth, &decodedHeight)) || decodedWidth != width ||
-        decodedHeight != height || FAILED(factory->CreateFormatConverter(converter.GetAddressOf())) ||
-        FAILED(converter->Initialize(frame.Get(),
-                                     GUID_WICPixelFormat32bppRGBA,
-                                     WICBitmapDitherTypeNone,
-                                     nullptr,
-                                     0,
-                                     WICBitmapPaletteTypeCustom)))
-    {
-        return false;
-    }
-    std::vector<unsigned char> pixels(size_t(width) * height * 4);
-    if (FAILED(converter->CopyPixels(nullptr, width * 4, UINT(pixels.size()), pixels.data())))
-    {
-        return false;
-    }
-    GLint maximum = 0, previousTexture = 0, alignment = 0;
-    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maximum);
-    glGetIntegerv(GL_TEXTURE_BINDING_2D, &previousTexture);
-    glGetIntegerv(GL_UNPACK_ALIGNMENT, &alignment);
-    if (width > std::uint32_t(maximum) || height > std::uint32_t(maximum))
-    {
-        return false;
-    }
     GLuint texture = 0;
-    glGenTextures(1, &texture);
-    glBindTexture(GL_TEXTURE_2D, texture);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTexImage2D(GL_TEXTURE_2D,
-                 0,
-                 GL_RGBA8,
-                 GLsizei(width),
-                 GLsizei(height),
-                 0,
-                 GL_RGBA,
-                 GL_UNSIGNED_BYTE,
-                 pixels.data());
-    GLint uploadedWidth = 0;
-    glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &uploadedWidth);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, alignment);
-    glBindTexture(GL_TEXTURE_2D, GLuint(previousTexture));
-    if (uploadedWidth != GLint(width))
+    if (!UploadPng(png, width, height, texture))
     {
-        glDeleteTextures(1, &texture);
         return false;
     }
     Flush();
     glDeleteTextures(1, &m_ResourceAtlas);
     m_ResourceAtlas = texture;
     m_ResourceSprites = std::move(sprites);
-    Perf::Count(Perf::Counter::UploadCalls);
-    Perf::Count(Perf::Counter::UploadBytes, pixels.size());
-    Perf::Count(Perf::Counter::ResourceAtlasBytes, pixels.size());
+    Perf::Count(Perf::Counter::ResourceAtlasBytes, std::uint64_t(width) * height * 4);
     Perf::Count(Perf::Counter::ResourceSpritesLoaded, count);
     return true;
 }

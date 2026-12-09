@@ -44,6 +44,7 @@ add_custom_command(TARGET SimpleGame POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${game_dir}/Monitor" "${runtime_dir}/Monitor"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/resource/Audio" "${runtime_dir}/Audio"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_CURRENT_SOURCE_DIR}/resource/Title/muyeon_harbor.png"
         "${CMAKE_CURRENT_SOURCE_DIR}/resource/haedong_runtime/world_atlas.png"
         "${CMAKE_CURRENT_SOURCE_DIR}/resource/haedong_runtime/world_sprites.bin" "${runtime_dir}/Resources"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different

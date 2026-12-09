@@ -28,6 +28,7 @@ Renderer::~Renderer()
             glDeleteBuffers(1, &batch.buffer);
         }
     }
+    glDeleteTextures(1, &m_TitleArtwork);
     glDeleteTextures(1, &m_ResourceAtlas);
     glDeleteVertexArrays(1, &m_PostVAO);
     glDeleteFramebuffers(2, m_GlowFbo.data());
@@ -118,7 +119,7 @@ bool Renderer::IsInitialized()
     return m_Initialized;
 }
 
-void Renderer::BeginFrame(float r, float g, float b, float a)
+void Renderer::BeginFrame(float r, float g, float b, float a, bool overlayOnly)
 {
     ++m_FrameNumber;
     m_DrawArraysCalls = 0;
@@ -126,10 +127,19 @@ void Renderer::BeginFrame(float r, float g, float b, float a)
     m_QueueTexture = 0;
     m_TargetWidth = float(m_WindowSizeX);
     m_TargetHeight = float(m_WindowSizeY);
-    m_WorldShading = true;
+    m_WorldShading = !overlayOnly;
     m_SurfaceData = {{0, 0, -1, 0}};
 
     SetScreenOffset(0, 0);
+    if (overlayOnly)
+    {
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glClearColor(r, g, b, a);
+        glClear(GL_COLOR_BUFFER_BIT);
+        const Viewport viewport = FitViewport(m_OutputWidth, m_OutputHeight, m_WindowSizeX, m_WindowSizeY);
+        glViewport(viewport.left, viewport.bottom, viewport.width, viewport.height);
+        return;
+    }
     glBindFramebuffer(GL_FRAMEBUFFER, m_Framebuffer);
     glViewport(0, 0, m_WindowSizeX, m_WindowSizeY);
 

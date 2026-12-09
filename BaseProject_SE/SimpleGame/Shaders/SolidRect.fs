@@ -58,6 +58,13 @@ vec4 poseTexel(vec2 local, vec4 bounds)
 
 void main()
 {
+    if (v_Material == 30)
+    {
+        vec3 ink = texture(u_Texture, v_TexCoord).rgb;
+        float menuShade = 0.44 * (1.0 - smoothstep(0.05, 0.50, v_TexCoord.x));
+        FragColor = vec4(mix(ink, vec3(0.016, 0.026, 0.048), menuShade), 1.0);
+        return;
+    }
     if (v_Material == 10)
     {
         FragColor = vec4(v_Color.rgb, v_Color.a * texture(u_Texture, v_TexCoord).r);

@@ -153,11 +153,14 @@ assert.match(titleInput, /case TitleMenuItem::Continue:\s+UpdateCheckpoint\(Chec
 assert.match(titleInput, /case TitleMenuItem::Settings:\s+titleSettings = true;/);
 assert.match(titleInput, /case TitleMenuItem::Exit:\s+glfwSetWindowShouldClose\(gameWindow, GLFW_TRUE\);/);
 assert.match(checkpoint, /case GameSave::Result::Success:[\s\S]*?titleVisible = false;/);
-assert.match(game, /if \(titleVisible\)\s*\{\s*UpdateTitle\(dt\);\s*return;/);
-assert.match(game, /if \(part == UiPart::Title\)\s*\{\s*DrawTitleScreen\(\);/);
-assert.match(scene, /titleVisible && actor.Kind\(\) != ActorKind::Terrain && actor.Kind\(\) != ActorKind::Prop/);
-for (const effect of ["Flame", "Smoke", "HarborMist", "WarmLight"])
-    assert(scene.includes("effect != ActorEffect::" + effect), "Title scenery effect allowlist");
+assert.match(game, /if \(titleVisible\)\s*\{\s*UpdateTitle\(\);\s*return;/);
+const titleFrame = scene.slice(scene.indexOf("if (titleVisible)"), scene.indexOf("renderer->FinishOverlay();"));
+assert(titleFrame.includes("DrawTitleScreen()") && !titleFrame.includes("RenderWorldPass"));
+assert(game.includes("renderer->DrawTitleArtwork()"));
+const artwork = fs.readFileSync(path.join(root, "resource/Title/muyeon_harbor.png"));
+assert.equal(artwork.subarray(1, 4).toString("ascii"), "PNG");
+assert(Math.abs(artwork.readUInt32BE(16) / artwork.readUInt32BE(20) - 1280 / 800) < 0.02);
+assert(cmake.includes("/Title/muyeon_harbor.png") && project.includes("\\Title\\muyeon_harbor.png"));
 const audio = cpp("GameAudio.cpp");
 assert.match(audio, /music\.FadeTo\([^;]*musicVolume/);
 assert.match(audio, /ambience = [^;]*effectsVolume/);

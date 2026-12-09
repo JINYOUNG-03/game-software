@@ -23,7 +23,7 @@ class Renderer
     ~Renderer();
 
     bool IsInitialized();
-    void BeginFrame(float r, float g, float b, float a);
+    void BeginFrame(float r, float g, float b, float a, bool overlayOnly = false);
     void EndWorld(float time);
     void EndFrame();
     void Flush();
@@ -105,6 +105,8 @@ class Renderer
     void DrawSolidRect(float x, float y, float width, float height, float r, float g, float b, float a);
     void DrawSolidDiamond(float x, float y, float width, float height, float r, float g, float b, float a);
 
+    bool LoadTitleArtwork(const std::wstring& path);
+    void DrawTitleArtwork();
     bool LoadResourceSprites(const std::wstring& directory);
     float ModelVisualHeight(const std::string& name) const;
     void DrawResourceSwordTrail(float frame, int direction, float x, float y, float strength);
@@ -232,6 +234,7 @@ class Renderer
     };
 
     std::map<std::string, ResourceSprite> m_ResourceSprites;
+    GLuint m_TitleArtwork = 0;
     GLuint m_ResourceAtlas = 0;
     const ResourceSprite* FindResourceSprite(const std::string& name, int direction) const;
     float m_OffsetX = 0;

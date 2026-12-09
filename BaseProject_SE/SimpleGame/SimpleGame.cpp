@@ -218,7 +218,7 @@ namespace
     bool titleVisible = true;
     bool titleSettings = false;
     bool volumesChanged = false;
-    float titleElapsed = 0;
+    ActorId titlePanelId = InvalidActorId;
     int titleSelection = 0;
     int titleMovePressed = 0;
     int titleVolumePressed = 0;
@@ -320,6 +320,11 @@ namespace
         }
         std::wstring directory(executable, length);
         directory.resize(directory.find_last_of(L"\\/") + 1);
+        if (!renderer->LoadTitleArtwork(directory + L"Resources/muyeon_harbor.png"))
+        {
+            std::cerr << "[title] muyeon_harbor.png could not be loaded\n";
+            return false;
+        }
         if (!renderer->LoadResourceSprites(directory + L"Resources"))
         {
             return false;
@@ -431,6 +436,10 @@ namespace
         {
             Actor& ui = scene.Create(firstLevel.OverlayRoot(), "UIPanel", ActorKind::UI);
             ui.variant = int(part);
+            if (part == UiPart::Title)
+            {
+                titlePanelId = ui.Id();
+            }
             if (part == UiPart::Stats)
             {
                 inventoryPanelId = ui.Id();
@@ -1477,18 +1486,7 @@ namespace
     void DrawTitleScreen()
     {
         renderer->SetMaterial(0);
-        renderer->DrawSolidRect(640, 400, 1280, 800, .015f, .028f, .047f, .30f);
-        renderer->DrawSolidRect(200, 400, 400, 800, .021f, .031f, .039f, .91f);
-        for (int i = 0; i < 16; ++i)
-        {
-            const float blend = 1 - (float(i) + .5f) / 16;
-            renderer->DrawSolidRect(
-                411 + 22 * float(i), 400, 22, 800, .021f, .031f, .039f, .91f * blend * blend);
-        }
-        renderer->DrawSolidRect(640, 22, 1280, 44, .016f, .022f, .028f, .87f);
-        renderer->DrawSolidRect(640, 778, 1280, 44, .016f, .022f, .028f, .87f);
-        renderer->DrawSolidRect(640, 44, 1280, 1, .54f, .46f, .31f, .35f);
-        renderer->DrawSolidRect(640, 756, 1280, 1, .54f, .46f, .31f, .35f);
+        renderer->DrawTitleArtwork();
         DrawText(TitleLeft, 158, L"\ud574\ub3d9\uad6d \u00b7 \ubb34\uc5f0\ud56d", .72f, .69f, .54f);
         if (titleFont.Handle())
         {
@@ -2519,9 +2517,9 @@ namespace
         Perf::Scope scope(Perf::Cpu::RenderUI);
         renderer->SetSurfaceData({{0, 0, -1, 0}});
         worldLabelBounds.clear();
-        const Npc* focusedNpc = titleVisible ? nullptr : harbor.Nearest(NpcNameDistance);
+        const Npc* focusedNpc = harbor.Nearest(NpcNameDistance);
         const ActorId focusedNpcId = focusedNpc ? focusedNpc->Id() : InvalidActorId;
-        if (const Actor* marker = firstLevel.Scene().Find(questMarkerId); !titleVisible && marker)
+        if (const Actor* marker = firstLevel.Scene().Find(questMarkerId))
         {
             if (marker->IsVisible())
             {
@@ -2544,14 +2542,6 @@ namespace
             [&](const Actor& actor)
             {
                 UiPart part = UiPart(actor.variant);
-                if (titleVisible)
-                {
-                    if (part == UiPart::Title)
-                    {
-                        DrawTitleScreen();
-                    }
-                    return;
-                }
                 if (part == UiPart::QuestMarker)
                 {
                     if (paused || helpVisible || harbor.Conversation().Active() ||
@@ -3048,9 +3038,8 @@ namespace
         ClearGameplayInput();
     }
 
-    void UpdateTitle(float dt)
+    void UpdateTitle()
     {
-        titleElapsed += dt;
         const auto click = std::exchange(titleClick, std::nullopt);
         const int move = std::exchange(titleMovePressed, 0);
         const int adjust = std::exchange(titleVolumePressed, 0);
@@ -3189,7 +3178,7 @@ namespace
         }
         if (titleVisible)
         {
-            UpdateTitle(dt);
+            UpdateTitle();
             return;
         }
         if (checkpointRequest != CheckpointRequest::None)
@@ -3481,57 +3470,53 @@ void RenderScene()
     {
         gameAudio.Play(Audio::Cue::Dialogue);
     }
-    if (!titleVisible)
-    {
-        UpdateNavigationRoute((std::min)(dt, .05f));
-    }
     const Vec3 player = PlayerPosition();
     gameAudio.Update((std::min)(dt, .05f), WorldLayout::VillageAt(player) == 0, WorldPaused());
-    Vec3 camera = player;
-    if (titleVisible)
-    {
-        camera = WorldLayout::Town(29.0f, 24.0f);
-        camera.y += .28f * std::sin(titleElapsed * .17f);
-    }
-    else if (!WorldPaused())
-    {
-        const Vec3 kick = firstLevel.HitCameraOffset();
-        camera.x += kick.x;
-        camera.y += kick.y;
-    }
-    renderCamera = camera;
-    firstLevel.UpdateVisibleChunks(titleVisible ? camera : player);
     profiler.SetSceneState(
         firstLevel.seed, player.x, player.y, (std::min)(dt, .05f), WorldPaused(), outputWidth, outputHeight);
-    firstLevel.Scene().PrepareFrame(
-        [&](const Actor& actor)
+    if (titleVisible)
+    {
+        profiler.GpuMark("render_begin");
+        renderer->BeginFrame(.016f, .026f, .048f, 1, true);
+        const Actor& panel = firstLevel.Scene().Get(titlePanelId);
+        if (panel.IsVisible())
         {
-            if (titleVisible && actor.Kind() != ActorKind::Terrain && actor.Kind() != ActorKind::Prop)
+            DrawTitleScreen();
+        }
+        renderer->FinishOverlay();
+    }
+    else
+    {
+        UpdateNavigationRoute((std::min)(dt, .05f));
+        Vec3 camera = player;
+        if (!WorldPaused())
+        {
+            const Vec3 kick = firstLevel.HitCameraOffset();
+            camera.x += kick.x;
+            camera.y += kick.y;
+        }
+        renderCamera = camera;
+        firstLevel.UpdateVisibleChunks();
+        firstLevel.Scene().PrepareFrame(
+            [&](const Actor& actor)
             {
-                const auto effect = ActorEffect(actor.variant);
-                if (actor.Kind() != ActorKind::Effect ||
-                    (effect != ActorEffect::Flame && effect != ActorEffect::Smoke &&
-                     effect != ActorEffect::HarborMist && effect != ActorEffect::WarmLight))
-                {
-                    return false;
-                }
-            }
-            auto p = actor.WorldPosition();
-            float x = ScreenWidth * .5f + ((p.x - p.y) - (camera.x - camera.y)) * TileWidth * .5f;
-            float y = ScreenHeight * .52f + ((p.x + p.y) - (camera.x + camera.y)) * TileHeight * .5f - p.z;
-            return Visible(x, y);
-        });
-    renderer->SetWorldCamera(camera.x, camera.y);
-    UpdateWorldLights();
-    profiler.GpuMark("render_begin");
-    const float sceneTime = titleVisible ? titleElapsed + 10.0f : elapsed;
-    renderer->SetTime(sceneTime);
-    renderer->BeginFrame(.075f, .12f, .14f, 1);
-    RenderWorldPass(ScenePass::Ground);
-    RenderWorldPass(ScenePass::World);
-    RenderWorldPass(ScenePass::Effects);
-    renderer->EndWorld(sceneTime);
-    RenderOverlay();
+                auto p = actor.WorldPosition();
+                float x = ScreenWidth * .5f + ((p.x - p.y) - (camera.x - camera.y)) * TileWidth * .5f;
+                float y =
+                    ScreenHeight * .52f + ((p.x + p.y) - (camera.x + camera.y)) * TileHeight * .5f - p.z;
+                return Visible(x, y);
+            });
+        renderer->SetWorldCamera(camera.x, camera.y);
+        UpdateWorldLights();
+        profiler.GpuMark("render_begin");
+        renderer->SetTime(elapsed);
+        renderer->BeginFrame(.075f, .12f, .14f, 1);
+        RenderWorldPass(ScenePass::Ground);
+        RenderWorldPass(ScenePass::World);
+        RenderWorldPass(ScenePass::Effects);
+        renderer->EndWorld(elapsed);
+        RenderOverlay();
+    }
     {
         Perf::Scope swap(Perf::Cpu::Swap);
         glfwSwapBuffers(gameWindow);
